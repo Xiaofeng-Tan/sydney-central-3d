@@ -1,0 +1,14 @@
+{
+  "name": "sydney-central-3d",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/central.js src/chinatown.js --bundle --minify --splitting --format=esm --outdir=build"
+  },
+  "dependencies": {
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}

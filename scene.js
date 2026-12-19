@@ -1,0 +1,79 @@
+const root = new URL("./", import.meta.url);
+const icon = document.createElement("link");
+icon.rel = "icon";
+icon.href = "data:image/svg+xml," + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#153833"/><path d="M16 4 27 10v12L16 28 5 22V10z M5 10l11 6 11-6 M16 16v12" stroke="#92e4cd" stroke-width="2" fill="none"/></svg>',
+);
+document.head.append(icon);
+const isGate = document.body.dataset.scene === "chinatown";
+const locations = [
+  ["中央车站", "/sydney-central-3d/"],
+  ["唐人街", "/chinatown-3d/"],
+];
+const links = locations
+  .map(
+    ([title, path], index) =>
+      `<a href="${path}" ${index === Number(isGate) ? 'aria-current="page"' : ""}>${title}</a>`,
+  )
+  .join("");
+
+const streetControls = `
+  <button id="person" aria-pressed="true">SMPL 行人</button>
+  <button id="play">暂停</button>
+  <input id="seek" aria-label="步行动画时间" type="range" min="0" max="319" value="0" step="1">
+  <span id="clock">0.0 s</span>`;
+const stationControls = `
+  <button id="play" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="10" ry="5" transform="rotate(-27 12 12)"/><circle cx="12" cy="12" r="2"/></svg>自动环绕</button>`;
+
+document.body.innerHTML = `
+  <header>
+    <div class="places" role="navigation" aria-label="悉尼 3D 场景">${links}</div>
+    <nav aria-label="显示方式">
+      <button data-mode="model" aria-pressed="true">纹理模型</button>
+      <button data-mode="wire" aria-pressed="false">结构线框</button>
+      <button data-mode="cloud" aria-pressed="false">深度点云</button>
+    </nav>
+  </header>
+  <main>
+    <canvas aria-label="三维场景，拖动或用方向键旋转" tabindex="0"></canvas>
+    <div id="info">照片纹理 · 单视角重建</div>
+    <div id="angle"></div>
+    <div id="status" role="status">正在载入${locations[Number(isGate)][0]}…</div>
+  </main>
+  <footer>
+    <p>拖动旋转　滚轮或双指缩放　右键或双指平移</p>
+    <div class="group">
+      ${isGate ? streetControls : stationControls}
+      <button id="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v6h6M3 11a9 9 0 1 1 2 7"/></svg>原始视角</button>
+    </div>
+  </footer>`;
+
+const name = isGate ? "chinatown" : "central";
+const status = document.querySelector("#status");
+try {
+  const response = await fetch(new URL(`assets/${name}.glb`, root));
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const bytes = Number(response.headers.get("content-length"));
+  const reader = response.body.getReader();
+  const parts = [];
+  let received = 0;
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    parts.push(value);
+    received += value.length;
+    if (bytes > 0)
+      status.textContent = `正在载入${locations[Number(isGate)][0]} · ${Math.min(100, Math.round((100 * received) / bytes))}%`;
+  }
+  status.textContent = "正在准备 3D 场景…";
+  const { start } = await import(`./build/${name}.js`);
+  await start(
+    await new Blob(parts).arrayBuffer(),
+    new URL(`assets/${name}-depth.png`, root).href,
+  );
+} catch (err) {
+  console.error(err);
+  status.hidden = false;
+  status.innerHTML =
+    '载入失败，请检查网络和 WebGL 2 支持。<a href="">重新加载</a>';
+}
