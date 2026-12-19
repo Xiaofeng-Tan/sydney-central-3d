@@ -37,9 +37,7 @@ const shots = {
     estimated: true,
     arc: 2.3,
   },
-  twilight: { size: [576, 768], dist: 211, focus: [2, 0, -15], arc: 2.3 },
   skyline: { size: [768, 576], dist: 107, focus: [1.2, 0, -12], arc: 2.3 },
-  sunset: { size: [768, 576], dist: 267, focus: [1, 0, 0], arc: 2.3 },
   tram: {
     size: [576, 768],
     dist: 470,

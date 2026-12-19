@@ -67,19 +67,9 @@ const locations = {
     path: "/sydney-central-3d/street/",
     viewer: "harbour",
   },
-  twilight: {
-    title: "海边暮色",
-    path: "/sydney-central-3d/twilight/",
-    viewer: "harbour",
-  },
   skyline: {
     title: "维港天际线",
     path: "/sydney-central-3d/skyline/",
-    viewer: "harbour",
-  },
-  sunset: {
-    title: "树影落日",
-    path: "/sydney-central-3d/sunset/",
     viewer: "harbour",
   },
   tram: {
