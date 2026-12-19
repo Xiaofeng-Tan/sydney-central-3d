@@ -1,6 +1,7 @@
 import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { liveBoat } from "./live-boat.js";
+import { beachDance } from "./beach-dance.js";
 
 // Match each model's projection and subject framing to its source photograph.
 const shots = {
@@ -12,7 +13,7 @@ const shots = {
   },
   boat: { size: [1024, 768], dist: 230, focus: [3.85, -9.5, -2.9] },
   beach: { size: [1024, 768], dist: 354, focus: [1, 0, -1] },
-  warning: { size: [768, 1024], dist: 358, focus: [2.55, -1.3, -4.5] },
+  warning: { size: [768, 1024], dist: 358, focus: [1.35, 10, -13], arc: 2.7 },
   walkers: { size: [768, 576], dist: 268, focus: [1.7, -9, 2] },
   bend: {
     size: [576, 768],
@@ -49,6 +50,7 @@ export async function start(modelBuffer, depthURL, asset) {
     status = $("#status");
   const name = document.body.dataset.scene,
     boat = name === "boat",
+    dancing = name === "warning",
     reduced = matchMedia("(prefers-reduced-motion: reduce)").matches,
     {
       size: [W, H],
@@ -113,7 +115,7 @@ export async function start(modelBuffer, depthURL, asset) {
     camera.updateProjectionMatrix();
     const a = yaw * rad,
       b = pitch * rad;
-    const target = isolated && live ? live.boat.position : null;
+    const target = isolated && boat ? live.boat.position : null;
     const tx = mx + (target?.x ?? 0);
     const ty = my + (target?.y ?? 0);
     const tz = target ? 8.4 + target.z : 0;
@@ -172,9 +174,9 @@ export async function start(modelBuffer, depthURL, asset) {
   function update() {
     cloud.visible = mode === "cloud";
     focus.disabled = cloud.visible;
-    if (boat) {
+    if (boat || dancing) {
       for (const id of ["#motion", "#clip-time", "#slow"])
-        $(id).disabled = cloud.visible;
+        $(id).disabled = cloud.visible || !live;
     }
     focus.setAttribute("aria-pressed", String(isolated));
     for (const { m, tex, line, env } of parts) {
@@ -184,25 +186,30 @@ export async function start(modelBuffer, depthURL, asset) {
       line.visible = m.visible && mode === "wire";
       m.material = mode === "wire" ? matte : mode === "clay" ? clay : tex;
     }
-    $("#info").textContent = cloud.visible
-      ? boat
-        ? "视频参考帧 · 估算深度"
-        : estimated
-          ? "估算点云 · 相对深度"
-          : "HEIC 视差 · 相对深度"
-      : isolated
-        ? "主体结构"
-        : mode === "model"
+    $("#info").textContent =
+      dancing && !cloud.visible && mode === "model"
+        ? live
+          ? "SMPL 舞蹈 · 8 秒循环"
+          : "舞蹈加载失败 · 可观看视频"
+        : cloud.visible
           ? boat
-            ? live.fallback
-              ? "轨迹动画 · 视频贴图不可用"
-              : "实拍动态 · 1.77 秒循环"
+            ? "视频参考帧 · 估算深度"
             : estimated
-              ? "HEIC 静帧 · 估算深度"
-              : "HEIC 静帧 · 单视角重建"
-          : mode === "clay"
-            ? "白模 · 立体光照"
-            : "结构线框";
+              ? "估算点云 · 相对深度"
+              : "HEIC 视差 · 相对深度"
+          : isolated
+            ? "主体结构"
+            : mode === "model"
+              ? boat
+                ? live.fallback
+                  ? "轨迹动画 · 视频贴图不可用"
+                  : "实拍动态 · 1.77 秒循环"
+                : estimated
+                  ? "HEIC 静帧 · 估算深度"
+                  : "HEIC 静帧 · 单视角重建"
+              : mode === "clay"
+                ? "白模 · 立体光照"
+                : "结构线框";
     document
       .querySelectorAll("[data-mode]")
       .forEach((b) =>
@@ -319,6 +326,7 @@ export async function start(modelBuffer, depthURL, asset) {
   async function boot() {
     r = new T.WebGLRenderer({
       canvas,
+      stencil: dancing,
       antialias: true,
       alpha: true,
       preserveDrawingBuffer: true,
@@ -339,6 +347,16 @@ export async function start(modelBuffer, depthURL, asset) {
       live = await liveBoat(gltf, asset, reduced, () => {
         dirty = true;
       });
+    if (dancing) {
+      try {
+        live = await beachDance(scene, asset, reduced, () => {
+          dirty = true;
+        });
+      } catch (error) {
+        console.warn("Dance unavailable", error);
+        $("#motion").textContent = "舞蹈不可用";
+      }
+    }
     for (const m of list) {
       m.material.map.anisotropy = Math.min(
         8,

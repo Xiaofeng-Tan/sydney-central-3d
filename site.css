@@ -246,10 +246,10 @@ body:not(.ready) button {
   opacity: 0.45;
 }
 @media (max-width: 1240px) {
-  body:is([data-scene="chinatown"], [data-scene="boat"]) footer p {
+  body:has(.transport) footer p {
     display: none;
   }
-  body:is([data-scene="chinatown"], [data-scene="boat"]) footer {
+  body:has(.transport) footer {
     justify-content: center;
   }
 }
@@ -264,7 +264,7 @@ body:not(.ready) button {
     width: 100%;
     gap: 7px 4px;
   }
-  body[data-scene="boat"] .group {
+  body:has(#clip-time) .group {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     width: 100%;

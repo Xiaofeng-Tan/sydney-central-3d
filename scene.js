@@ -50,6 +50,7 @@ const locations = {
 const name = document.body.dataset.scene;
 const { title, viewer = name } = locations[name];
 const isGate = name === "chinatown";
+const dancing = name === "warning";
 const harbour = viewer === "harbour";
 const links = Object.entries(locations)
   .map(
@@ -79,7 +80,7 @@ const stationControls = `
 const liveControls = `
   <div class="transport">
     <button id="motion" aria-pressed="false">播放动态</button>
-    <input id="clip-time" type="range" min="0" max="1000" value="0" aria-label="快艇动画进度">
+    <input id="clip-time" type="range" min="0" max="1000" value="0" aria-label="${dancing ? "舞蹈" : "快艇"}动画进度">
     <button id="slow" aria-pressed="false">慢放</button>
   </div>`;
 
@@ -96,6 +97,7 @@ document.body.innerHTML = `
   <main>
     <canvas aria-label="三维场景，拖动或用方向键旋转" tabindex="0"></canvas>
     ${isGate ? `<a class="related" href="${new URL("assets/chinatown-thai.mp4", root)}" target="_blank" rel="noopener" aria-label="视频：SMPL 泰拳表演（新窗口）">视频 · SMPL 泰拳 ↗</a>` : ""}
+    ${dancing ? `<a class="related" href="${new URL("assets/beach-dance.mp4", root)}" target="_blank" rel="noopener" aria-label="视频：SMPL 沙滩舞蹈（新窗口）">视频 · SMPL 舞蹈 ↗</a>` : ""}
     ${name === "outbound" ? `<a class="related" href="${locations.boat.path}">后续实拍 ↗</a>` : ""}
     <div id="info">${name === "boat" ? "视频重建" : "HEIC 静帧 · 单视角重建"}</div>
     <div id="angle"></div>
@@ -104,7 +106,7 @@ document.body.innerHTML = `
   <footer>
     <p>拖动旋转　滚轮或双指缩放　右键或双指平移</p>
     <div class="group">
-      ${name === "boat" ? liveControls : ""}
+      ${name === "boat" || dancing ? liveControls : ""}
       ${harbour ? '<button id="focus" aria-pressed="false">只看主体</button>' : ""}
       ${isGate ? streetControls : stationControls}
       <button id="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v6h6M3 11a9 9 0 1 1 2 7"/></svg>原始视角</button>
@@ -128,7 +130,7 @@ try {
       status.textContent = `正在载入${title} · ${Math.min(100, Math.round((100 * received) / bytes))}%`;
   }
   status.textContent = "正在准备 3D 场景…";
-  const { start } = await import(`./build/${viewer}.js?v=coast2`);
+  const { start } = await import(`./build/${viewer}.js?v=dance1`);
   await start(
     await new Blob(parts).arrayBuffer(),
     new URL(`assets/${name}-depth.png`, root).href,
