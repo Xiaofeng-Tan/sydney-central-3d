@@ -7,15 +7,20 @@ icon.href =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#153833"/><path d="M16 4 27 10v12L16 28 5 22V10z M5 10l11 6 11-6 M16 16v12" stroke="#92e4cd" stroke-width="2" fill="none"/></svg>',
   );
 document.head.append(icon);
-const isGate = document.body.dataset.scene === "chinatown";
-const locations = [
-  ["中央车站", "/sydney-central-3d/"],
-  ["唐人街", "/chinatown-3d/"],
-];
-const links = locations
+const locations = {
+  central: { title: "中央车站", path: "/sydney-central-3d/" },
+  chinatown: { title: "唐人街", path: "/chinatown-3d/" },
+  opera: { title: "悉尼歌剧院", path: "/opera-house-3d/", viewer: "harbour" },
+  lighthouse: { title: "日落灯塔", path: "/lighthouse-3d/", viewer: "harbour" },
+};
+const name = document.body.dataset.scene;
+const { title, viewer = name } = locations[name];
+const isGate = name === "chinatown";
+const harbour = viewer === "harbour";
+const links = Object.entries(locations)
   .map(
-    ([title, path], index) =>
-      `<a href="${path}" ${index === Number(isGate) ? 'aria-current="page"' : ""}>${title}</a>`,
+    ([id, location]) =>
+      `<a href="${location.path}" ${id === name ? 'aria-current="page"' : ""}>${location.title}</a>`,
   )
   .join("");
 
@@ -42,6 +47,7 @@ document.body.innerHTML = `
     <div class="places" role="navigation" aria-label="悉尼 3D 场景">${links}</div>
     <nav aria-label="显示方式">
       <button data-mode="model" aria-pressed="true">纹理模型</button>
+      ${harbour ? '<button data-mode="clay" aria-pressed="false">白模</button>' : ""}
       <button data-mode="wire" aria-pressed="false">结构线框</button>
       <button data-mode="cloud" aria-pressed="false">深度点云</button>
     </nav>
@@ -50,17 +56,17 @@ document.body.innerHTML = `
     <canvas aria-label="三维场景，拖动或用方向键旋转" tabindex="0"></canvas>
     <div id="info">照片纹理 · 单视角重建</div>
     <div id="angle"></div>
-    <div id="status" role="status">正在载入${locations[Number(isGate)][0]}…</div>
+    <div id="status" role="status">正在载入${title}…</div>
   </main>
   <footer>
     <p>拖动旋转　滚轮或双指缩放　右键或双指平移</p>
     <div class="group">
+      ${harbour ? '<button id="focus" aria-pressed="false">只看主体</button>' : ""}
       ${isGate ? streetControls : stationControls}
       <button id="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v6h6M3 11a9 9 0 1 1 2 7"/></svg>原始视角</button>
     </div>
   </footer>`;
 
-const name = isGate ? "chinatown" : "central";
 const status = document.querySelector("#status");
 try {
   const response = await fetch(new URL(`assets/${name}.glb`, root));
@@ -75,10 +81,10 @@ try {
     parts.push(value);
     received += value.length;
     if (bytes > 0)
-      status.textContent = `正在载入${locations[Number(isGate)][0]} · ${Math.min(100, Math.round((100 * received) / bytes))}%`;
+      status.textContent = `正在载入${title} · ${Math.min(100, Math.round((100 * received) / bytes))}%`;
   }
   status.textContent = "正在准备 3D 场景…";
-  const { start } = await import(`./build/${name}.js`);
+  const { start } = await import(`./build/${viewer}.js`);
   await start(
     await new Blob(parts).arrayBuffer(),
     new URL(`assets/${name}-depth.png`, root).href,

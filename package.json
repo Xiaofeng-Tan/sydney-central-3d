@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "esbuild src/central.js src/chinatown.js --bundle --minify --splitting --format=esm --outdir=build"
+    "build": "esbuild src/central.js src/chinatown.js src/harbour.js --bundle --minify --splitting --format=esm --outdir=build"
   },
   "dependencies": {
     "three": "0.180.0"

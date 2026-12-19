@@ -1,0 +1,340 @@
+import * as T from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+export async function start(modelBuffer, depthURL) {
+  const $ = (s) => document.querySelector(s),
+    stage = $("main"),
+    canvas = $("canvas"),
+    play = $("#play"),
+    focus = $("#focus"),
+    status = $("#status");
+  const night = document.body.dataset.scene === "opera",
+    W = 1024,
+    H = night ? (1024 * 2173) / 3547 : (1024 * 2010) / 2666;
+  const dist = night ? 161 : 527,
+    rad = Math.PI / 180,
+    clamp = T.MathUtils.clamp;
+  const scene = new T.Scene(),
+    camera = new T.PerspectiveCamera(20, 1, 1, 1200),
+    clock = new T.Clock();
+  const parts = [];
+  let r,
+    cloud,
+    mode = "model",
+    spin = false,
+    isolated = false,
+    yaw = 0,
+    pitch = 0,
+    mx = 0,
+    my = 0,
+    zoom = 1,
+    phase = 0,
+    dirty = true;
+  const clay = new T.MeshStandardMaterial({
+    color: 0xd4d5d7,
+    roughness: 0.92,
+    side: T.DoubleSide,
+  });
+  const wires = new T.LineBasicMaterial({
+    color: night ? 0xa9dbe4 : 0xffc486,
+    transparent: true,
+    opacity: 0.56,
+  });
+  const matte = new T.MeshBasicMaterial({
+    color: 0x16212b,
+    side: T.DoubleSide,
+    polygonOffset: true,
+    polygonOffsetFactor: 1,
+    polygonOffsetUnits: 1,
+  });
+  function resize() {
+    const w = stage.clientWidth,
+      h = stage.clientHeight;
+    r.setSize(w, h, false);
+    r.setPixelRatio(Math.min(2, devicePixelRatio));
+    camera.aspect = w / h;
+    camera.fov =
+      (2 *
+        Math.atan(
+          ((H * 0.05) / dist) * Math.max(1, W / H / camera.aspect) * 1.055,
+        )) /
+      rad;
+    dirty = true;
+  }
+  function draw() {
+    camera.zoom = zoom;
+    camera.updateProjectionMatrix();
+    const a = yaw * rad,
+      b = pitch * rad;
+    camera.position.set(
+      mx + dist * Math.sin(a) * Math.cos(b),
+      my + dist * Math.sin(b),
+      dist * Math.cos(a) * Math.cos(b),
+    );
+    camera.lookAt(mx, my, 0);
+    cloud.material.size =
+      (stage.clientHeight / (night ? 414 : 383)) *
+      zoom *
+      1.4 *
+      Math.min(1, (camera.aspect * H) / W);
+    r.render(scene, camera);
+    $("#angle").textContent =
+      `${yaw.toFixed(1)}°  /  ${Math.round(zoom * 100)}%`;
+    dirty = false;
+  }
+  function frame() {
+    const dt = clock.getDelta();
+    if (spin) {
+      phase += Math.min(dt, 0.08) * 0.42;
+      yaw = Math.sin(phase) * (isolated ? 12 : 4.4);
+      pitch = 1.15 * Math.sin(2 * phase);
+      dirty = true;
+    }
+    if (dirty) draw();
+    requestAnimationFrame(frame);
+  }
+  function stop() {
+    spin = false;
+    play.setAttribute("aria-pressed", "false");
+    play.lastChild.textContent = "自动环绕";
+  }
+  function reset() {
+    stop();
+    mx = my = yaw = pitch = phase = 0;
+    zoom = 1;
+    dirty = true;
+  }
+  function update() {
+    cloud.visible = mode === "cloud";
+    focus.disabled = cloud.visible;
+    focus.setAttribute("aria-pressed", String(isolated));
+    for (const { m, tex, line, env } of parts) {
+      m.visible =
+        !cloud.visible &&
+        (!env || (!isolated && (mode === "model" || m.name !== "Sky")));
+      line.visible = m.visible && mode === "wire";
+      m.material = mode === "wire" ? matte : mode === "clay" ? clay : tex;
+    }
+    $("#info").textContent = cloud.visible
+      ? "HEIC 视差 · 相对深度"
+      : isolated
+        ? "主体结构"
+        : mode === "model"
+          ? "照片纹理 · 单视角重建"
+          : mode === "clay"
+            ? "白模 · 立体光照"
+            : "结构线框";
+    document
+      .querySelectorAll("[data-mode]")
+      .forEach((b) =>
+        b.setAttribute("aria-pressed", String(b.dataset.mode === mode)),
+      );
+    dirty = true;
+  }
+  function rotate(dx, dy) {
+    const limit = isolated ? 56 : 22;
+    yaw = clamp(yaw + dx, -limit, limit);
+    pitch = clamp(pitch + dy, -18, isolated ? 39 : 21);
+    dirty = true;
+  }
+  function pan(dx, dy) {
+    const k =
+      (2 * dist * Math.tan((camera.fov * rad) / 2)) / stage.clientHeight / zoom;
+    mx = clamp(mx - dx * k, -51, 51);
+    my = clamp(my + dy * k, -H * 0.05, H * 0.05);
+    dirty = true;
+  }
+  function magnify(f, x, y) {
+    const prev = zoom;
+    zoom = clamp(zoom * f, 0.57, 10);
+    const b = canvas.getBoundingClientRect();
+    pan(
+      (x - b.x - b.width / 2) * (1 - zoom / prev),
+      (y - b.y - b.height / 2) * (1 - zoom / prev),
+    );
+  }
+  function setup() {
+    const pointers = new Map();
+    const distance = () => {
+      const [a, b] = pointers.values();
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    };
+    canvas.onpointerdown = (e) => {
+      canvas.setPointerCapture(e.pointerId);
+      stop();
+      pointers.set(e.pointerId, e);
+    };
+    canvas.onpointermove = (e) => {
+      const prev = pointers.get(e.pointerId);
+      if (!prev) return;
+      const d = pointers.size === 2 ? distance() : 0;
+      pointers.set(e.pointerId, e);
+      const dx = e.x - prev.x,
+        dy = e.y - prev.y;
+      if (d > 0) {
+        const [a, b] = pointers.values();
+        pan(dx / 2, dy / 2);
+        magnify(distance() / d, (a.x + b.x) / 2, (a.y + b.y) / 2);
+      } else if (e.buttons === 2 || e.shiftKey) {
+        pan(dx, dy);
+      } else
+        rotate((-dx * 0.085) / Math.sqrt(zoom), (dy * 0.073) / Math.sqrt(zoom));
+    };
+    canvas.onpointercancel =
+      canvas.onpointerup =
+      canvas.onlostpointercapture =
+        (e) => pointers.delete(e.pointerId);
+    canvas.oncontextmenu = (e) => e.preventDefault();
+    canvas.onwheel = (e) => {
+      e.preventDefault();
+      stop();
+      magnify(Math.exp(-0.0018 * e.deltaY), e.clientX, e.clientY);
+    };
+    canvas.ondblclick = reset;
+    $("#home").onclick = () => {
+      isolated = false;
+      reset();
+      update();
+    };
+    play.onclick = () => {
+      if (spin) {
+        stop();
+        return;
+      }
+      phase = Math.asin(clamp(yaw / (isolated ? 12 : 4.4), -1, 1));
+      spin = true;
+      play.setAttribute("aria-pressed", "true");
+      play.lastChild.textContent = "暂停环绕";
+    };
+    focus.onclick = () => {
+      isolated = !isolated;
+      reset();
+      if (isolated) {
+        zoom = night ? 1 : 1.55;
+        mx = night ? 0 : 21;
+        my = night ? 2 : -1;
+      }
+      update();
+    };
+    window.onkeydown = (e) => {
+      if (e.key === "Escape") $("#home").click();
+      if (e.key.startsWith("Arrow")) {
+        e.preventDefault();
+        stop();
+        rotate(
+          (+(e.key === "ArrowRight") - +(e.key === "ArrowLeft")) * 2,
+          (+(e.key === "ArrowUp") - +(e.key === "ArrowDown")) * 2,
+        );
+      }
+    };
+    document.querySelectorAll("[data-mode]").forEach(
+      (b) =>
+        (b.onclick = () => {
+          if (b.dataset.mode === "cloud" && isolated) {
+            isolated = false;
+            reset();
+          }
+          mode = b.dataset.mode;
+          update();
+        }),
+    );
+  }
+  async function boot() {
+    r = new T.WebGLRenderer({
+      canvas,
+      antialias: true,
+      alpha: true,
+      preserveDrawingBuffer: true,
+    });
+
+    const gltf = await new GLTFLoader().parseAsync(modelBuffer, "");
+    const group = gltf.scene;
+    scene.add(group);
+    let texture;
+    const list = [];
+    group.traverse((o) => {
+      if (o.isMesh) list.push(o);
+    });
+    for (const m of list) {
+      if (m.material.name === "Photo") texture = m.material.map;
+      m.material.map.anisotropy = Math.min(
+        8,
+        r.capabilities.getMaxAnisotropy(),
+      );
+      m.geometry.computeVertexNormals();
+      const edge =
+        m.name === "Ocean"
+          ? new T.EdgesGeometry(m.geometry, 12)
+          : new T.EdgesGeometry(m.geometry, 3);
+      const line = new T.LineSegments(edge, wires);
+      m.add(line);
+      parts.push({
+        m,
+        line,
+        tex: m.material,
+        env: ["Sky", "Ocean", "Gull"].includes(m.name),
+      });
+    }
+    scene.add(new T.HemisphereLight(0xe5f4ff, 0x8b8994, 1.3));
+    const sun = new T.DirectionalLight(0xffe7cd, 2.6);
+    sun.position.set(-1, 1, 0.62);
+    scene.add(sun);
+    const back = new T.DirectionalLight(0xa4cafa, 1.25);
+    back.position.set(0.8, 0, -1);
+    scene.add(back);
+    const im = new Image();
+    im.src = depthURL;
+    await im.decode();
+    const w = im.width,
+      h = im.height,
+      c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext("2d");
+    ctx.drawImage(im, 0, 0);
+    const dep = ctx.getImageData(0, 0, w, h).data,
+      positions = [],
+      uv = [];
+    for (let j = 0; j < h; j++)
+      for (let i = 0; i < w; i++) {
+        const u = (i + 0.5) / w,
+          v = (j + 0.5) / h,
+          d = (110 - dep[4 * (j * w + i)]) * 0.2,
+          k = 1 + d / dist;
+        positions.push((u - 0.5) * W * 0.1 * k, (0.5 - v) * H * 0.1 * k, -d);
+        uv.push(u, v);
+      }
+    const g = new T.BufferGeometry();
+    g.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
+    g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+    const mat = new T.PointsMaterial({
+      size: 1.4,
+      map: texture,
+      sizeAttenuation: false,
+    });
+    mat.onBeforeCompile = (s) => {
+      s.vertexShader =
+        "varying vec2 vPhoto;\n" +
+        s.vertexShader.replace(
+          "#include <begin_vertex>",
+          "#include <begin_vertex>\nvPhoto=uv;",
+        );
+      s.fragmentShader =
+        "varying vec2 vPhoto;\n" +
+        s.fragmentShader.replace(
+          "#include <map_particle_fragment>",
+          "diffuseColor *= texture2D(map,vPhoto);",
+        );
+    };
+    cloud = new T.Points(g, mat);
+    scene.add(cloud);
+    resize();
+    window.addEventListener("resize", resize);
+    setup();
+    update();
+    draw();
+    status.hidden = true;
+    document.body.classList.add("ready");
+    requestAnimationFrame(frame);
+  }
+  await boot();
+}
