@@ -1,6 +1,5 @@
 import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { liveBoat } from "./live-boat.js";
 import { beachDance } from "./beach-dance.js";
 import { shoreWalk } from "./shore-walk.js";
 import { harbourFlight } from "./harbour-flight.js";
@@ -151,10 +150,10 @@ export async function start(modelBuffer, depthURL, asset) {
     camera.updateProjectionMatrix();
     const a = yaw * rad,
       b = pitch * rad;
-    const target = isolated ? (boat ? live.boat.position : live?.target) : null;
+    const target = isolated ? live?.target : null;
     const tx = mx + (target?.x ?? 0);
     const ty = my + (target?.y ?? 0);
-    const tz = target ? (boat ? 8.4 : 0) + target.z : 0;
+    const tz = target?.z ?? (boat && isolated ? 8.4 : 0);
     camera.position.set(
       tx + dist * Math.sin(a) * Math.cos(b),
       ty + dist * Math.sin(b),
@@ -210,7 +209,7 @@ export async function start(modelBuffer, depthURL, asset) {
   function update() {
     cloud.visible = mode === "cloud";
     focus.disabled = cloud.visible;
-    if (boat || dancing || walking || flying) {
+    if (dancing || walking || flying) {
       for (const id of ["#motion", "#clip-time", "#slow"])
         $(id).disabled = cloud.visible || !live;
     }
@@ -230,18 +229,14 @@ export async function start(modelBuffer, depthURL, asset) {
             ? "SMPL 舞蹈 · 8 秒循环"
             : "舞蹈加载失败 · 可观看视频"
           : cloud.visible
-            ? boat
-              ? "视频参考帧 · 估算深度"
-              : estimated
-                ? "估算点云 · 相对深度"
-                : "HEIC 视差 · 相对深度"
+            ? boat || estimated
+              ? "估算点云 · 相对深度"
+              : "HEIC 视差 · 相对深度"
             : isolated
               ? "主体结构"
               : mode === "model"
                 ? boat
-                  ? live.fallback
-                    ? "轨迹动画 · 视频贴图不可用"
-                    : "实拍动态 · 1.77 秒循环"
+                  ? "照片 · 估算深度"
                   : estimated
                     ? "HEIC 静帧 · 估算深度"
                     : "HEIC 静帧 · 单视角重建"
@@ -385,10 +380,6 @@ export async function start(modelBuffer, depthURL, asset) {
     });
     if (flying)
       live = harbourFlight(scene, dist, reduced, () => {
-        dirty = true;
-      });
-    if (boat)
-      live = await liveBoat(gltf, asset, reduced, () => {
         dirty = true;
       });
     if (walking)

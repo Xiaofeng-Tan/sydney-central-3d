@@ -20,8 +20,6 @@ const locations = {
     title: "快艇掠海",
     path: "/sydney-central-3d/boat/",
     viewer: "harbour",
-    video: "Speedboat_3D.mp4",
-    videoTitle: "快艇掠海",
   },
   beach: {
     title: "山海沙滩",
@@ -168,15 +166,15 @@ document.body.innerHTML = `
     ${walking ? `<a class="version" href="${locations["walkers-photo"].path}">查看照片版</a>` : ""}
     ${shorePhoto ? `<a class="version" href="${locations.walkers.path}">查看视频版</a><a class="related" href="${new URL("IMG_7648.jpg", root)}" target="_blank" rel="noopener">高清原图 ↗</a>` : ""}
     ${video ? `<a class="related" href="${new URL(video, root)}${walking ? "?v=shore2" : ""}" target="_blank" rel="noopener" aria-label="视频：${videoTitle}（新窗口）">视频 · ${videoTitle} ↗</a>` : ""}
-    ${name === "outbound" ? `<a class="related" href="${locations.boat.path}">后续实拍 ↗</a>` : ""}
-    <div id="info">${name === "boat" ? "视频重建" : "HEIC 静帧 · 单视角重建"}</div>
+    ${name === "boat" ? `<a class="related" href="${new URL("Speedboat.jpg", root)}" target="_blank" rel="noopener">查看照片 ↗</a>` : ""}
+    <div id="info">${name === "boat" ? "照片 · 估算深度" : "HEIC 静帧 · 单视角重建"}</div>
     <div id="angle"></div>
     <div id="status" role="status">正在载入${title}…</div>
   </main>
   <footer>
     <p>拖动旋转　滚轮或双指缩放　右键或双指平移</p>
     <div class="group">
-      ${name === "boat" || dancing || walking || flying ? liveControls : ""}
+      ${dancing || walking || flying ? liveControls : ""}
       ${harbour ? '<button id="focus" aria-pressed="false">只看主体</button>' : ""}
       ${isGate ? streetControls : stationControls}
       <button id="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v6h6M3 11a9 9 0 1 1 2 7"/></svg>原始视角</button>
@@ -228,6 +226,7 @@ const status = document.querySelector("#status");
 try {
   const modelName = flying ? "skyline" : name;
   const model = new URL(`assets/${modelName}.glb`, root);
+  if (name === "boat") model.searchParams.set("v", "still1");
   if (walking) model.searchParams.set("v", "shore2");
   const response = await fetch(model);
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -244,7 +243,7 @@ try {
       status.textContent = `正在载入${title} · ${Math.min(100, Math.round((100 * received) / bytes))}%`;
   }
   status.textContent = "正在准备 3D 场景…";
-  const { start } = await import(`./build/${viewer}.js?v=${flying ? "flight1" : "shore2"}`);
+  const { start } = await import(`./build/${viewer}.js?v=still1`);
   await start(
     await new Blob(parts).arrayBuffer(),
     new URL(`assets/${shorePhoto ? "walkers" : modelName}-depth.png`, root).href,
