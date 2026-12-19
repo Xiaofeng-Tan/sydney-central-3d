@@ -21,6 +21,36 @@ const locations = {
     path: "/sydney-central-3d/beach/",
     viewer: "harbour",
   },
+  warning: {
+    title: "海滩警示牌",
+    path: "/sydney-central-3d/warning/",
+    viewer: "harbour",
+  },
+  walkers: {
+    title: "迎浪漫步",
+    path: "/sydney-central-3d/walkers/",
+    viewer: "harbour",
+  },
+  dog: {
+    title: "蓝眼小狗",
+    path: "/sydney-central-3d/dog/",
+    viewer: "harbour",
+  },
+  bend: {
+    title: "临海弯道",
+    path: "/sydney-central-3d/bend/",
+    viewer: "harbour",
+  },
+  outbound: {
+    title: "快艇出湾",
+    path: "/sydney-central-3d/outbound/",
+    viewer: "harbour",
+  },
+  inlet: {
+    title: "静水小湾",
+    path: "/sydney-central-3d/inlet/",
+    viewer: "harbour",
+  },
 };
 const name = document.body.dataset.scene;
 const { title, viewer = name } = locations[name];
@@ -70,6 +100,7 @@ document.body.innerHTML = `
   </header>
   <main>
     <canvas aria-label="三维场景，拖动或用方向键旋转" tabindex="0"></canvas>
+    ${name === "outbound" ? `<a class="related" href="${locations.boat.path}">后续实拍 ↗</a>` : ""}
     <div id="info">${name === "boat" ? "视频重建" : "HEIC 静帧 · 单视角重建"}</div>
     <div id="angle"></div>
     <div id="status" role="status">正在载入${title}…</div>
@@ -101,7 +132,7 @@ try {
       status.textContent = `正在载入${title} · ${Math.min(100, Math.round((100 * received) / bytes))}%`;
   }
   status.textContent = "正在准备 3D 场景…";
-  const { start } = await import(`./build/${viewer}.js?v=coast1`);
+  const { start } = await import(`./build/${viewer}.js?v=coast2`);
   await start(
     await new Blob(parts).arrayBuffer(),
     new URL(`assets/${name}-depth.png`, root).href,

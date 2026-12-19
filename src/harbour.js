@@ -1,6 +1,48 @@
 import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { liveBoat } from "./live-boat.js";
+
+// Match each model's projection and subject framing to its source photograph.
+const shots = {
+  lighthouse: {
+    size: [1024, (1024 * 2010) / 2666],
+    dist: 527,
+    focus: [1.55, 21, -1],
+    arc: 4.4,
+  },
+  boat: { size: [1024, 768], dist: 230, focus: [3.85, -9.5, -2.9] },
+  beach: { size: [1024, 768], dist: 354, focus: [1, 0, -1] },
+  warning: { size: [768, 1024], dist: 358, focus: [2.55, -1.3, -4.5] },
+  walkers: { size: [768, 576], dist: 268, focus: [1.7, -9, 2] },
+  dog: { size: [768, 576], dist: 107, focus: [1.05, 0, 0], arc: 1.8 },
+  bend: {
+    size: [576, 768],
+    dist: 107.2,
+    focus: [1.35, 1, -7],
+    estimated: true,
+  },
+  outbound: { size: [768, 576], dist: 268, focus: [4.2, 1.5, -8.5] },
+  inlet: {
+    size: [576, 768],
+    dist: 268.5,
+    focus: [1.28, 0, 9],
+    estimated: true,
+  },
+};
+const background = new Set([
+  "Sky",
+  "Ocean",
+  "Gull",
+  "Foreshore",
+  "Coastal_road",
+  "Grassy_bank",
+  "Paving",
+  "Behind_shoulder",
+  "Breakwater",
+  "Rocks",
+  "Hills",
+  "Headland",
+]);
 export async function start(modelBuffer, depthURL, asset) {
   const $ = (s) => document.querySelector(s),
     stage = $("main"),
@@ -10,12 +52,15 @@ export async function start(modelBuffer, depthURL, asset) {
     status = $("#status");
   const name = document.body.dataset.scene,
     boat = name === "boat",
-    beach = name === "beach",
     reduced = matchMedia("(prefers-reduced-motion: reduce)").matches,
-    W = 1024,
-    H = boat || beach ? 768 : (1024 * 2010) / 2666;
-  const dist = { lighthouse: 527, boat: 230, beach: 354 }[name],
-    rad = Math.PI / 180,
+    {
+      size: [W, H],
+      dist,
+      focus: closeup,
+      arc = 3.4,
+      estimated,
+    } = shots[name];
+  const rad = Math.PI / 180,
     clamp = T.MathUtils.clamp;
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(20, 1, 1, 1200),
@@ -109,7 +154,7 @@ export async function start(modelBuffer, depthURL, asset) {
     live?.tick(dt, mode, isolated);
     if (spin) {
       phase += Math.min(dt, 0.08) * 0.42;
-      yaw = Math.sin(phase) * (isolated ? 12 : boat || beach ? 3.4 : 4.4);
+      yaw = Math.sin(phase) * (isolated ? 12 : arc);
       pitch = 1.15 * Math.sin(2 * phase);
       dirty = true;
     }
@@ -145,7 +190,9 @@ export async function start(modelBuffer, depthURL, asset) {
     $("#info").textContent = cloud.visible
       ? boat
         ? "视频参考帧 · 估算深度"
-        : "HEIC 视差 · 相对深度"
+        : estimated
+          ? "估算点云 · 相对深度"
+          : "HEIC 视差 · 相对深度"
       : isolated
         ? "主体结构"
         : mode === "model"
@@ -153,7 +200,9 @@ export async function start(modelBuffer, depthURL, asset) {
             ? live.fallback
               ? "轨迹动画 · 视频贴图不可用"
               : "实拍动态 · 1.77 秒循环"
-            : "HEIC 静帧 · 单视角重建"
+            : estimated
+              ? "HEIC 静帧 · 估算深度"
+              : "HEIC 静帧 · 单视角重建"
           : mode === "clay"
             ? "白模 · 立体光照"
             : "结构线框";
@@ -234,9 +283,7 @@ export async function start(modelBuffer, depthURL, asset) {
         stop();
         return;
       }
-      phase = Math.asin(
-        clamp(yaw / (isolated ? 12 : boat || beach ? 3.4 : 4.4), -1, 1),
-      );
+      phase = Math.asin(clamp(yaw / (isolated ? 12 : arc), -1, 1));
       spin = true;
       play.setAttribute("aria-pressed", "true");
       play.lastChild.textContent = "暂停环绕";
@@ -245,9 +292,7 @@ export async function start(modelBuffer, depthURL, asset) {
       isolated = !isolated;
       reset();
       if (isolated) {
-        zoom = boat ? 3.85 : beach ? 1 : 1.55;
-        mx = boat ? -9.5 : beach ? 0 : 21;
-        my = boat ? -2.9 : -1;
+        [zoom, mx, my] = closeup;
       }
       update();
     };
@@ -313,9 +358,7 @@ export async function start(modelBuffer, depthURL, asset) {
         m,
         line,
         tex: m.material,
-        env: boat
-          ? !m.name.startsWith("Vessel")
-          : ["Sky", "Ocean", "Gull"].includes(m.name),
+        env: boat ? !m.name.startsWith("Vessel") : background.has(m.name),
       });
     }
     scene.add(new T.HemisphereLight(0xe5f4ff, 0x8b8994, 1.3));
@@ -343,7 +386,8 @@ export async function start(modelBuffer, depthURL, asset) {
       for (let i = 0; i < w; i++) {
         const u = (i + 0.5) / w,
           v = (j + 0.5) / h,
-          d = (110 - dep[4 * (j * w + i)]) * 0.2,
+          value = dep[4 * (j * w + i)],
+          d = estimated ? (125 - value) / 3.8 : (110 - value) * 0.2,
           k = 1 + d / dist;
         positions.push((u - 0.5) * W * 0.1 * k, (0.5 - v) * H * 0.1 * k, -d);
         uv.push(u, v);
