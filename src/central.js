@@ -192,7 +192,7 @@ export async function start(modelBuffer, depthURL) {
               ? "HEIC 原生视差 · 576 × 768 · 相对深度"
               : mode === "wire"
                 ? "结构线框 · 单视角估算"
-                : "照片纹理 · 单视角重建";
+                : "HEIC 静帧 · 单视角重建";
           draw();
         }),
     );

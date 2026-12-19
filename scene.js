@@ -12,6 +12,16 @@ const locations = {
   chinatown: { title: "唐人街", path: "/chinatown-3d/" },
   opera: { title: "悉尼歌剧院", path: "/opera-house-3d/", viewer: "harbour" },
   lighthouse: { title: "日落灯塔", path: "/lighthouse-3d/", viewer: "harbour" },
+  boat: {
+    title: "快艇掠海",
+    path: "/sydney-central-3d/boat/",
+    viewer: "harbour",
+  },
+  beach: {
+    title: "山海沙滩",
+    path: "/sydney-central-3d/beach/",
+    viewer: "harbour",
+  },
 };
 const name = document.body.dataset.scene;
 const { title, viewer = name } = locations[name];
@@ -33,6 +43,7 @@ const streetControls = `
     </select>
     <button id="jog" aria-pressed="true">跑者</button>
     <button id="closeup" aria-pressed="false">近景</button>
+    <button id="orbit" aria-pressed="false">自动环绕</button>
   </div>
   <div class="transport">
     <button id="play">暂停</button>
@@ -41,10 +52,16 @@ const streetControls = `
   </div>`;
 const stationControls = `
   <button id="play" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="10" ry="5" transform="rotate(-27 12 12)"/><circle cx="12" cy="12" r="2"/></svg>自动环绕</button>`;
+const liveControls = `
+  <div class="transport">
+    <button id="motion" aria-pressed="false">播放动态</button>
+    <input id="clip-time" type="range" min="0" max="1000" value="0" aria-label="快艇动画进度">
+    <button id="slow" aria-pressed="false">慢放</button>
+  </div>`;
 
 document.body.innerHTML = `
   <header>
-    <div class="places" role="navigation" aria-label="悉尼 3D 场景">${links}</div>
+    <div class="places" role="navigation" aria-label="3D 场景">${links}</div>
     <nav aria-label="显示方式">
       <button data-mode="model" aria-pressed="true">纹理模型</button>
       ${harbour ? '<button data-mode="clay" aria-pressed="false">白模</button>' : ""}
@@ -54,13 +71,14 @@ document.body.innerHTML = `
   </header>
   <main>
     <canvas aria-label="三维场景，拖动或用方向键旋转" tabindex="0"></canvas>
-    <div id="info">照片纹理 · 单视角重建</div>
+    <div id="info">${name === "boat" ? "视频重建" : "HEIC 静帧 · 单视角重建"}</div>
     <div id="angle"></div>
     <div id="status" role="status">正在载入${title}…</div>
   </main>
   <footer>
     <p>拖动旋转　滚轮或双指缩放　右键或双指平移</p>
     <div class="group">
+      ${name === "boat" ? liveControls : ""}
       ${harbour ? '<button id="focus" aria-pressed="false">只看主体</button>' : ""}
       ${isGate ? streetControls : stationControls}
       <button id="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v6h6M3 11a9 9 0 1 1 2 7"/></svg>原始视角</button>
@@ -84,7 +102,7 @@ try {
       status.textContent = `正在载入${title} · ${Math.min(100, Math.round((100 * received) / bytes))}%`;
   }
   status.textContent = "正在准备 3D 场景…";
-  const { start } = await import(`./build/${viewer}.js`);
+  const { start } = await import(`./build/${viewer}.js?v=coast1`);
   await start(
     await new Blob(parts).arrayBuffer(),
     new URL(`assets/${name}-depth.png`, root).href,

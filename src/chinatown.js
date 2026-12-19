@@ -33,6 +33,9 @@ export async function start(modelBuffer, depthURL, asset) {
     zoom = 1;
   let mode = "model",
     playing = true,
+    orbiting = false,
+    phase = 0,
+    lastOrbit = 0,
     running = true,
     close = false,
     animate,
@@ -118,10 +121,10 @@ export async function start(modelBuffer, depthURL, asset) {
                         ? "腾空换膝"
                         : "收势致礼";
       info.textContent = thai
-        ? `泰拳空击 · ${label}`
+        ? `SMPL 泰拳空击 · ${label}`
         : walking
           ? "SMPL 行走"
-          : "照片纹理 · 单视角重建";
+          : "HEIC 静帧 · 单视角重建";
     }
     r.render(scene, camera);
     dirty = false;
@@ -129,6 +132,13 @@ export async function start(modelBuffer, depthURL, asset) {
       `${(yaw / deg).toFixed(1)}°  /  ${Math.round(zoom * 100)}%`;
   }
   function tick(t) {
+    if (orbiting && t - lastOrbit >= 30) {
+      phase += Math.min(100, t - lastOrbit) * 0.00047;
+      yaw = 1.75 * deg * Math.sin(phase);
+      pitch = 0.38 * deg * Math.sin(phase * 2);
+      lastOrbit = t;
+      dirty = true;
+    }
     if (playing && !play.disabled && t - previous >= 30) {
       time = (time + Math.min(0.12, (t - previous) / 1000)) % (320 / 30);
       dirty = true;
@@ -137,7 +147,17 @@ export async function start(modelBuffer, depthURL, asset) {
     if (dirty) draw();
     requestAnimationFrame(tick);
   }
+  function orbit(enabled) {
+    orbiting = enabled;
+    if (enabled) {
+      phase = Math.asin(clamp(yaw / (1.75 * deg), -1, 1));
+      lastOrbit = performance.now();
+    }
+    $("#orbit").textContent = enabled ? "暂停环绕" : "自动环绕";
+    $("#orbit").setAttribute("aria-pressed", String(enabled));
+  }
   function reset() {
+    orbit(false);
     yaw = pitch = mx = my = 0;
     close = false;
     closeup.setAttribute("aria-pressed", "false");
@@ -182,6 +202,7 @@ export async function start(modelBuffer, depthURL, asset) {
       return Math.hypot(a.x - b.x, a.y - b.y);
     };
     canvas.onpointerdown = (e) => {
+      orbit(false);
       canvas.setPointerCapture(e.pointerId);
       pointers.set(e.pointerId, e);
     };
@@ -212,10 +233,12 @@ export async function start(modelBuffer, depthURL, asset) {
     canvas.oncontextmenu = (e) => e.preventDefault();
     canvas.onwheel = (e) => {
       e.preventDefault();
+      orbit(false);
       magnify(Math.exp(-0.0018 * e.deltaY), e.clientX, e.clientY);
     };
     canvas.ondblclick = reset;
     $("#home").onclick = reset;
+    $("#orbit").onclick = () => orbit(!orbiting);
     play.onclick = () => {
       playing = !playing;
       refresh();
@@ -249,6 +272,7 @@ export async function start(modelBuffer, depthURL, asset) {
         e.target !== person
       ) {
         e.preventDefault();
+        orbit(false);
         rotate(
           (+(e.key === "ArrowRight") - +(e.key === "ArrowLeft")) * 0.012,
           (+(e.key === "ArrowUp") - +(e.key === "ArrowDown")) * 0.01,
@@ -267,7 +291,7 @@ export async function start(modelBuffer, depthURL, asset) {
               ? "HEIC 视差 · 相对深度"
               : mode === "wire"
                 ? "建筑结构与网格"
-                : "照片纹理 · 单视角重建";
+                : "HEIC 静帧 · 单视角重建";
           refresh();
         }),
     );
@@ -381,6 +405,7 @@ export async function start(modelBuffer, depthURL, asset) {
     cloud = new T.Points(g, pm);
     scene.add(cloud);
     playing = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    orbit(playing);
     setup();
     resize();
     window.addEventListener("resize", resize);

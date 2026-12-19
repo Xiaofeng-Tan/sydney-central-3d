@@ -1,16 +1,22 @@
 import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-export async function start(modelBuffer, depthURL) {
+import { liveBoat } from "./live-boat.js";
+export async function start(modelBuffer, depthURL, asset) {
   const $ = (s) => document.querySelector(s),
     stage = $("main"),
     canvas = $("canvas"),
     play = $("#play"),
     focus = $("#focus"),
     status = $("#status");
-  const night = document.body.dataset.scene === "opera",
+  const name = document.body.dataset.scene,
+    night = name === "opera",
+    boat = name === "boat",
+    beach = name === "beach",
+    reduced = matchMedia("(prefers-reduced-motion: reduce)").matches,
     W = 1024,
-    H = night ? (1024 * 2173) / 3547 : (1024 * 2010) / 2666;
-  const dist = night ? 161 : 527,
+    H =
+      boat || beach ? 768 : night ? (1024 * 2173) / 3547 : (1024 * 2010) / 2666;
+  const dist = { opera: 161, lighthouse: 527, boat: 230, beach: 354 }[name],
     rad = Math.PI / 180,
     clamp = T.MathUtils.clamp;
   const scene = new T.Scene(),
@@ -19,6 +25,8 @@ export async function start(modelBuffer, depthURL) {
   const parts = [];
   let r,
     cloud,
+    live,
+    cloudHeight,
     mode = "model",
     spin = false,
     isolated = false,
@@ -65,27 +73,45 @@ export async function start(modelBuffer, depthURL) {
     camera.updateProjectionMatrix();
     const a = yaw * rad,
       b = pitch * rad;
+    const target = isolated && live ? live.boat.position : null;
+    const tx = mx + (target?.x ?? 0);
+    const ty = my + (target?.y ?? 0);
+    const tz = target ? 8.4 + target.z : 0;
     camera.position.set(
-      mx + dist * Math.sin(a) * Math.cos(b),
-      my + dist * Math.sin(b),
-      dist * Math.cos(a) * Math.cos(b),
+      tx + dist * Math.sin(a) * Math.cos(b),
+      ty + dist * Math.sin(b),
+      tz + dist * Math.cos(a) * Math.cos(b),
     );
-    camera.lookAt(mx, my, 0);
+    camera.lookAt(tx, ty, tz);
     cloud.material.size =
-      (stage.clientHeight / (night ? 414 : 383)) *
+      (stage.clientHeight / cloudHeight) *
       zoom *
       1.4 *
       Math.min(1, (camera.aspect * H) / W);
+    // Keep the outer edges of the single-view surfaces outside the automatic shot.
+    const framed = spin && mode === "model" && !isolated && zoom === 1;
+    if (framed) {
+      const w = stage.clientWidth,
+        h = stage.clientHeight;
+      const unit = Math.min(w / W, h / H) / 1.055;
+      const fw = W * unit * 0.94,
+        fh = H * unit * 0.955;
+      r.clear();
+      r.setScissor((w - fw) / 2, (h - fh) / 2, fw, fh);
+      r.setScissorTest(true);
+    }
     r.render(scene, camera);
+    if (framed) r.setScissorTest(false);
     $("#angle").textContent =
       `${yaw.toFixed(1)}°  /  ${Math.round(zoom * 100)}%`;
     dirty = false;
   }
   function frame() {
     const dt = clock.getDelta();
+    live?.tick(dt, mode, isolated);
     if (spin) {
       phase += Math.min(dt, 0.08) * 0.42;
-      yaw = Math.sin(phase) * (isolated ? 12 : 4.4);
+      yaw = Math.sin(phase) * (isolated ? 12 : boat || beach ? 3.4 : 4.4);
       pitch = 1.15 * Math.sin(2 * phase);
       dirty = true;
     }
@@ -106,6 +132,10 @@ export async function start(modelBuffer, depthURL) {
   function update() {
     cloud.visible = mode === "cloud";
     focus.disabled = cloud.visible;
+    if (boat) {
+      for (const id of ["#motion", "#clip-time", "#slow"])
+        $(id).disabled = cloud.visible;
+    }
     focus.setAttribute("aria-pressed", String(isolated));
     for (const { m, tex, line, env } of parts) {
       m.visible =
@@ -115,11 +145,17 @@ export async function start(modelBuffer, depthURL) {
       m.material = mode === "wire" ? matte : mode === "clay" ? clay : tex;
     }
     $("#info").textContent = cloud.visible
-      ? "HEIC 视差 · 相对深度"
+      ? boat
+        ? "视频参考帧 · 估算深度"
+        : "HEIC 视差 · 相对深度"
       : isolated
         ? "主体结构"
         : mode === "model"
-          ? "照片纹理 · 单视角重建"
+          ? boat
+            ? live.fallback
+              ? "轨迹动画 · 视频贴图不可用"
+              : "实拍动态 · 1.77 秒循环"
+            : "HEIC 静帧 · 单视角重建"
           : mode === "clay"
             ? "白模 · 立体光照"
             : "结构线框";
@@ -200,7 +236,9 @@ export async function start(modelBuffer, depthURL) {
         stop();
         return;
       }
-      phase = Math.asin(clamp(yaw / (isolated ? 12 : 4.4), -1, 1));
+      phase = Math.asin(
+        clamp(yaw / (isolated ? 12 : boat || beach ? 3.4 : 4.4), -1, 1),
+      );
       spin = true;
       play.setAttribute("aria-pressed", "true");
       play.lastChild.textContent = "暂停环绕";
@@ -209,15 +247,15 @@ export async function start(modelBuffer, depthURL) {
       isolated = !isolated;
       reset();
       if (isolated) {
-        zoom = night ? 1 : 1.55;
-        mx = night ? 0 : 21;
-        my = night ? 2 : -1;
+        zoom = boat ? 3.85 : night || beach ? 1 : 1.55;
+        mx = boat ? -9.5 : night || beach ? 0 : 21;
+        my = boat ? -2.9 : night ? 2 : -1;
       }
       update();
     };
     window.onkeydown = (e) => {
       if (e.key === "Escape") $("#home").click();
-      if (e.key.startsWith("Arrow")) {
+      if (e.key.startsWith("Arrow") && e.target.type !== "range") {
         e.preventDefault();
         stop();
         rotate(
@@ -252,10 +290,16 @@ export async function start(modelBuffer, depthURL) {
     let texture;
     const list = [];
     group.traverse((o) => {
-      if (o.isMesh) list.push(o);
+      if (o.isMesh) {
+        list.push(o);
+        if (o.material.name === "Photo") texture = o.material.map;
+      }
     });
+    if (boat)
+      live = await liveBoat(gltf, asset, reduced, () => {
+        dirty = true;
+      });
     for (const m of list) {
-      if (m.material.name === "Photo") texture = m.material.map;
       m.material.map.anisotropy = Math.min(
         8,
         r.capabilities.getMaxAnisotropy(),
@@ -271,7 +315,9 @@ export async function start(modelBuffer, depthURL) {
         m,
         line,
         tex: m.material,
-        env: ["Sky", "Ocean", "Gull"].includes(m.name),
+        env: boat
+          ? !m.name.startsWith("Vessel")
+          : ["Sky", "Ocean", "Gull"].includes(m.name),
       });
     }
     scene.add(new T.HemisphereLight(0xe5f4ff, 0x8b8994, 1.3));
@@ -287,6 +333,7 @@ export async function start(modelBuffer, depthURL) {
     const w = im.width,
       h = im.height,
       c = document.createElement("canvas");
+    cloudHeight = h;
     c.width = w;
     c.height = h;
     const ctx = c.getContext("2d");
@@ -331,6 +378,7 @@ export async function start(modelBuffer, depthURL) {
     window.addEventListener("resize", resize);
     setup();
     update();
+    if (!reduced) play.onclick();
     draw();
     status.hidden = true;
     document.body.classList.add("ready");
