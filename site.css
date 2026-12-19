@@ -148,7 +148,7 @@ p {
   margin: 0;
   font-size: 13px;
 }
-body:not(.ready) button {
+body:not(.ready) button:not(.scene-list button) {
   pointer-events: none;
   opacity: 0.4;
 }
@@ -388,13 +388,41 @@ nav button[aria-pressed="true"] {
   }
 }
 
-.scene-list {
+.scene-list,
+.scene-strip,
+.categories {
   display: flex;
   min-width: 0;
-  width: 100%;
   align-items: center;
 }
-.scene-list button {
+.scene-list {
+  width: 100%;
+  gap: 16px;
+}
+.categories {
+  flex: none;
+  gap: 3px;
+  padding: 3px;
+  background: #20252c;
+  border-radius: 10px;
+}
+.categories button {
+  padding: 7px 11px;
+  gap: 6px;
+}
+.categories button[aria-pressed="true"] {
+  background: #23574e;
+  color: #dbfff4;
+}
+.categories span {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+}
+.scene-strip {
+  flex: 1;
+}
+.scene-strip button {
   display: none;
   font-size: 24px;
   padding: 8px;
@@ -404,7 +432,9 @@ nav button[aria-pressed="true"] {
   display: flex;
   align-items: center;
   width: 100%;
-  justify-content: center;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
   gap: 4px;
 }
 .related {
@@ -422,6 +452,7 @@ nav button[aria-pressed="true"] {
   background: #23574e;
 }
 .places a {
+  flex: none;
   padding: 5px 8px;
   line-height: 22px;
   text-decoration: none;
@@ -441,6 +472,7 @@ nav button[aria-pressed="true"] {
 }
 .places a:focus-visible {
   outline: 2px solid #90d8c5;
+  outline-offset: -2px;
 }
 #status a {
   color: #8ae0cd;
@@ -459,34 +491,38 @@ nav button[aria-pressed="true"] {
     padding: 6px;
   }
 }
-@media (max-width: 1460px) {
-  .places {
-    display: grid;
-    grid-template-columns: repeat(9, minmax(0, 1fr));
-    max-width: 1080px;
-    margin: auto;
-    text-align: center;
-    gap: 2px;
-  }
+@media (max-width: 1380px) {
   .places a {
-    padding: 4px 0;
+    padding: 6px;
+    font-size: 14px;
   }
 }
-@media (max-width: 855px), (max-height: 530px) and (max-width: 1460px) {
-  .scene-list button {
+@media (max-width: 1230px) {
+  .scene-strip[data-list="photo"] button {
     display: flex;
   }
-  .places {
-    display: flex;
-    min-width: 0;
-    overflow-x: auto;
-    justify-content: flex-start;
-    scrollbar-width: none;
+  .scene-list {
+    gap: 8px;
   }
-  .places a {
-    flex: none;
-    padding: 6px 8px;
-    font-size: 14px;
+}
+@media (max-width: 620px) {
+  .scene-list {
+    flex-direction: column;
+    gap: 5px;
+  }
+  .categories,
+  .scene-strip {
+    width: 100%;
+  }
+  .categories button {
+    flex: 1;
+    padding-block: 5px;
+  }
+  .scene-strip[data-list="video"] a {
+    flex: 1;
+    padding-inline: 2px;
+    font-size: clamp(12px, 3.6vw, 14px);
+    text-align: center;
   }
 }
 @media (max-width: 400px) {

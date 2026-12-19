@@ -9,12 +9,19 @@ icon.href =
 document.head.append(icon);
 const locations = {
   central: { title: "中央车站", path: "/sydney-central-3d/" },
-  chinatown: { title: "唐人街", path: "/chinatown-3d/" },
+  chinatown: {
+    title: "唐人街",
+    path: "/chinatown-3d/",
+    video: "assets/chinatown-thai.mp4",
+    videoTitle: "SMPL 泰拳",
+  },
   lighthouse: { title: "日出灯塔", path: "/lighthouse-3d/", viewer: "harbour" },
   boat: {
     title: "快艇掠海",
     path: "/sydney-central-3d/boat/",
     viewer: "harbour",
+    video: "Speedboat_3D.mp4",
+    videoTitle: "快艇掠海",
   },
   beach: {
     title: "山海沙滩",
@@ -25,11 +32,15 @@ const locations = {
     title: "海滩警示牌",
     path: "/sydney-central-3d/warning/",
     viewer: "harbour",
+    video: "assets/beach-dance.mp4",
+    videoTitle: "SMPL 舞蹈",
   },
   walkers: {
     title: "迎浪漫步",
     path: "/sydney-central-3d/walkers/",
     viewer: "harbour",
+    video: "assets/shore-walk.mp4",
+    videoTitle: "迎浪漫步",
   },
   bend: {
     title: "临海弯道",
@@ -83,17 +94,17 @@ const locations = {
   },
 };
 const name = document.body.dataset.scene;
-const { title, viewer = name } = locations[name];
+const { title, viewer = name, video, videoTitle } = locations[name];
 const isGate = name === "chinatown";
 const dancing = name === "warning";
 const walking = name === "walkers";
 const harbour = viewer === "harbour";
-const links = Object.entries(locations)
-  .map(
-    ([id, location]) =>
-      `<a href="${location.path}" ${id === name ? 'aria-current="page"' : ""}>${location.title}</a>`,
-  )
-  .join("");
+const categories = { photo: [], video: [] };
+for (const [id, location] of Object.entries(locations)) {
+  categories[location.video ? "video" : "photo"].push(
+    `<a href="${location.path}" ${id === name ? 'aria-current="page"' : ""}>${location.title}</a>`,
+  );
+}
 
 const streetControls = `
   <div class="actors">
@@ -123,9 +134,21 @@ const liveControls = `
 document.body.innerHTML = `
   <header>
     <div class="scene-list" role="navigation" aria-label="3D 场景">
-      <button id="prev-places" aria-label="向左浏览场景">‹</button>
-      <div class="places">${links}</div>
-      <button id="next-places" aria-label="向右浏览场景">›</button>
+      <div class="categories" role="group" aria-label="场景分类">
+        <button data-category="photo" aria-controls="places">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="9" r="1.6"/><path d="m4 18 5-5 3 3 4-5 5 6"/></svg>
+          照片 <span>${categories.photo.length}</span>
+        </button>
+        <button data-category="video" aria-controls="places">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m10 9 5 3-5 3z"/></svg>
+          视频 <span>${categories.video.length}</span>
+        </button>
+      </div>
+      <div class="scene-strip">
+        <button id="prev-places" aria-label="向左浏览场景">‹</button>
+        <div class="places" id="places"></div>
+        <button id="next-places" aria-label="向右浏览场景">›</button>
+      </div>
     </div>
     <nav aria-label="显示方式">
       <button data-mode="model" aria-pressed="true">纹理模型</button>
@@ -136,9 +159,7 @@ document.body.innerHTML = `
   </header>
   <main>
     <canvas aria-label="三维场景，拖动或用方向键旋转" tabindex="0"></canvas>
-    ${isGate ? `<a class="related" href="${new URL("assets/chinatown-thai.mp4", root)}" target="_blank" rel="noopener" aria-label="视频：SMPL 泰拳表演（新窗口）">视频 · SMPL 泰拳 ↗</a>` : ""}
-    ${dancing ? `<a class="related" href="${new URL("assets/beach-dance.mp4", root)}" target="_blank" rel="noopener" aria-label="视频：SMPL 沙滩舞蹈（新窗口）">视频 · SMPL 舞蹈 ↗</a>` : ""}
-    ${walking ? `<a class="related" href="${new URL("assets/shore-walk.mp4", root)}" target="_blank" rel="noopener" aria-label="视频：迎浪漫步照片动画（新窗口）">视频 · 迎浪漫步 ↗</a>` : ""}
+    ${video ? `<a class="related" href="${new URL(video, root)}" target="_blank" rel="noopener" aria-label="视频：${videoTitle}（新窗口）">视频 · ${videoTitle} ↗</a>` : ""}
     ${name === "outbound" ? `<a class="related" href="${locations.boat.path}">后续实拍 ↗</a>` : ""}
     <div id="info">${name === "boat" ? "视频重建" : "HEIC 静帧 · 单视角重建"}</div>
     <div id="angle"></div>
@@ -170,12 +191,30 @@ for (const [button, direction] of [
     places.scrollBy({ left: direction * places.clientWidth * 0.85 });
 }
 places.addEventListener("scroll", updateArrows);
-new ResizeObserver(() => {
+function centerCurrent() {
   places
     .querySelector("[aria-current]")
-    .scrollIntoView({ block: "nearest", inline: "center" });
+    ?.scrollIntoView({ block: "nearest", inline: "center" });
   updateArrows();
-}).observe(places);
+}
+const categoryButtons = document.querySelectorAll("[data-category]");
+function showCategory(category) {
+  for (const button of categoryButtons) {
+    button.setAttribute(
+      "aria-pressed",
+      String(button.dataset.category === category),
+    );
+  }
+  places.parentElement.dataset.list = category;
+  places.innerHTML = categories[category].join("");
+  places.scrollLeft = 0;
+  centerCurrent();
+}
+for (const button of categoryButtons) {
+  button.onclick = () => showCategory(button.dataset.category);
+}
+showCategory(video ? "video" : "photo");
+new ResizeObserver(centerCurrent).observe(places);
 
 const status = document.querySelector("#status");
 try {
