@@ -16,6 +16,7 @@ const shots = {
   beach: { size: [1024, 768], dist: 354, focus: [1, 0, -1] },
   warning: { size: [768, 1024], dist: 358, focus: [1.35, 10, -13], arc: 2.7 },
   walkers: { size: [768, 576], dist: 268, focus: [1.7, -2, 1] },
+  "walkers-photo": { size: [768, 576], dist: 268, focus: [1.7, -9, 2] },
   bend: {
     size: [576, 768],
     dist: 107.2,

@@ -1,5 +1,20 @@
 import * as T from "three";
 
+// A repeatable noise field keeps foam attached to a breaker even while scrubbing.
+function foamTexture() {
+  const bytes = new Uint8Array(256 * 256);
+  let seed = 7648;
+  for (let i = 0; i < bytes.length; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    bytes[i] = seed >>> 24;
+  }
+  const tex = new T.DataTexture(bytes, 256, 256, T.RedFormat);
+  tex.minFilter = tex.magFilter = T.LinearFilter;
+  tex.wrapS = tex.wrapT = T.RepeatWrapping;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 // The ocean and wet sand share one projection, so a crest can wash across
 // their boundary without splitting at the edge of the two meshes.
 function animateWater(mesh, uniforms) {
@@ -10,12 +25,21 @@ function animateWater(mesh, uniforms) {
     shader.fragmentShader =
       `
       uniform float shoreTime;
-      uniform vec2 shoes[6];
+      uniform sampler2D foamMap;
+      uniform vec3 shoes[6];
+      uniform vec2 hips[3];
       uniform vec2 board;
-      uniform vec2 splash;
-      float fleck(vec2 p) {
-        return .58*sin(p.x*.93+2.7*sin(p.y*.65+p.x*.18))*
-          cos(p.y*1.91+p.x*.15)+.42*sin(p.x*2.69+p.y*1.27+sin(p.x*1.56));
+      uniform vec2 splash[2];
+      float grain(vec2 p) {
+        return texture2D(foamMap,p/256.).r-.5;
+      }
+      float froth(vec2 p) {
+        return grain(p)+.56*grain(p*2.61)+.29*grain(p*6.23);
+      }
+      float shadeLine(vec2 point,vec2 a,vec2 b,float width) {
+        vec2 line=b-a;
+        float u=clamp(dot(point-a,line)/max(.001,dot(line,line)),0.,1.);
+        return 1.-smoothstep(.18,1.,length(point-a-line*u)/width);
       }
     ` +
       shader.fragmentShader.replace(
@@ -25,37 +49,94 @@ function animateWater(mesh, uniforms) {
       vec2 p = vMapUv * size;
       float t = shoreTime;
       float coast = 337. + .041*p.x;
-      float water = smoothstep(149.,179.,p.y) * (1.-smoothstep(coast+4.,coast+19.,p.y));
-      float ripple = sin(p.x*.042+t*2.1)+.46*sin(p.x*.17-t*3.);
-      float runup = 7.5*sin(2.618*t-.009*p.x)+2.3*sin(.025*p.x+3.93*t)+2.;
-      float edge = smoothstep(coast-37.,coast-6.,p.y);
-      float crest = p.y*.067 - t*3.927 + .45*sin(.012*p.x+t);
+      float depth = coast-p.y;
+      float offshore=smoothstep(149.-.011*p.x,224.,p.y);
+      float phase=.29*t+.24-.00039*p.x+.026*sin(.016*p.x+t*.54);
+      float spread=grain(vec2(.025*p.x,t*.45));
+      float roll=fract(phase);
+      // An incoming wave steepens then collapses. Its leading foam fans
+      // out over dark wet sand and drains back more slowly than it arrived.
+      float run=fract(phase+.17);
+      float wash=smoothstep(0.,.27,run)*(1.-smoothstep(.27,1.,run));
+      float shore=depth-7.+wash*17.+4.*spread;
+      float rip=froth(vec2(p.x*.083,depth*.28+t*1.1));
+      float chop=froth(vec2(p.x*.19+t*.46,depth*.96+t*3.));
+      float edge=shore+2.6*rip+chop;
       vec2 uv = p;
-      uv.y -= water*mix(8.1*sin(crest)+1.25*ripple,runup+.82*ripple,edge);
-      uv.x -= water*(2.6*sin(p.y*.17-t*5.+p.x*.008)+1.5*ripple);
-      vec4 texel = texture2D(map,uv/size);
-      float noise = fleck(uv+vec2(t*7.,t*3.));
-      float foam = 1.-smoothstep(.25,3.8,abs(uv.y-coast+2.-noise));
-      float crestY = 290.+.05*p.x+7.*sin(.012*p.x-2.618*t)+ripple;
-      float breaking = (1.-smoothstep(.1,4.6,abs(p.y-crestY+noise*4.))) *
-                       smoothstep(.52,1.15,sin(p.x*.032-t*2.)+.68*noise);
-      float wakeX = board.x-p.x;
-      float trail = (1.-smoothstep(0.,68.,wakeX))*step(0.,wakeX) *
-                    (1.-smoothstep(1.,6.,abs(p.y-board.y+2.*noise+.06*wakeX)));
-      float spray = (1.-smoothstep(.2,1.,length((p-splash)/vec2(17.,5.)))) *
-                    smoothstep(-.5,.4,noise)*(.62+.38*sin(12.2*t));
-      texel.rgb *= 1.+water*(.08*sin(crest)+.06*noise);
-      texel.rgb = mix(texel.rgb,vec3(.96,.98,1.),clamp(
-          .55*foam+.33*breaking+.78*spray+trail*(.69+.28*noise),0.,.91));
-      float shade = 0.;
-      for(int i=0;i<6;i++){
-        vec2 d=p-shoes[i];
-        d.y-=d.x*.19;
-        float shadowLength=length((d-vec2(29.,0.))/vec2(51.,4.4));
-        shade=max(shade, .39*(1.-smoothstep(.35,1.,shadowLength)));
-        shade=max(shade, .6*(1.-smoothstep(.18,1.,length(d/vec2(15.,3.5)))));
+      vec4 texel = texture2D(map,p/size);
+      if (depth > -16.) {
+        float surge=sin(1.31*t-.008*p.x);
+        uv.y-=offshore*(5.3*surge+2.4*sin(t*3.4+.02*p.x)+rip*1.8+chop*.54);
+        uv.x-=offshore*(3.*sin(t+p.y*.11)+rip*1.4);
+        vec3 sea=texture2D(map,uv/size).rgb;
+        // Blend two downstream samples so the small ripples travel in one
+        // direction instead of dragging the photograph back and forth.
+        float drift=fract(t*.65+.001*p.x);
+        vec2 flow=vec2(-4.,9.)*offshore;
+        vec3 current=mix(texture2D(map,(uv-flow*(drift-.5))/size).rgb,
+          texture2D(map,(uv-flow*(fract(drift+.5)-.5))/size).rgb,abs(2.*drift-1.));
+        sea=mix(sea,current,.66);
+        float band=smoothstep(226.,266.,p.y);
+        // Two overlapping crops of the unbroken water travel towards shore.
+        // Preserve the texture's vertical scale even at the ends of the crop.
+        float strips=(p.y-247.-t*12.+rip*1.4+chop*.61)/36.;
+        float base=239.+.007*p.x;
+        vec2 cropUV=vec2(p.x+1.7*rip,base+36.*fract(strips));
+        vec2 offset=vec2(p.x-1.7*rip,base+36.*fract(strips+.5));
+        vec3 trough=mix(texture2D(map,cropUV/size).rgb,texture2D(map,offset/size).rgb,
+          smoothstep(.19,.49,abs(fract(strips)-.5)));
+        trough*=.86+.065*sin(.15*depth+3.6*t+rip);
+        sea=mix(sea,trough,band*smoothstep(253.,287.,p.y));
+        // Reuse the real crest and breaking spray in separate depth bands.
+        float distanceToLip=depth-(96.-104.*roll)-5.*spread-2.7*rip;
+        float lipY=coast-47.+.008*p.x-distanceToLip;
+        vec3 face=texture2D(map,vec2(p.x+6.*rip,lipY)/size).rgb;
+        float profile=smoothstep(-34.,-13.,distanceToLip)*(1.-smoothstep(12.,32.,distanceToLip));
+        float life=smoothstep(.0,.24,roll)*(1.-smoothstep(.78,1.,roll));
+        sea=mix(sea,face,profile*life*band);
+        float fall=distanceToLip+4.*chop+3.*rip;
+        float crash=smoothstep(.35,.77,roll+spread*.21);
+        float lip=life*crash*(1.-smoothstep(1.,4.+11.*crash,abs(fall)));
+        vec2 swashUV=vec2(p.x+6.*rip+2.*chop,coast-5.-.51*shore-3.*chop);
+        vec3 swash=texture2D(map,swashUV/size).rgb;
+        float lace=(1.-smoothstep(1.,6.,abs(edge-1.5)))*
+                   smoothstep(-.48,.38,chop+.61*rip);
+        float foam=(1.-smoothstep(7.,29.+7.*rip,shore))*(.79+.21*wash);
+        sea=mix(sea,swash,foam);
+        float wakeX=board.x-p.x;
+        float trail=(1.-smoothstep(0.,53.,wakeX))*step(0.,wakeX)*
+          (1.-smoothstep(.5,3.8,abs(p.y-board.y+2.*chop+.04*wakeX)));
+        float spray=0.;
+        for (int i=0;i<2;i++){
+          vec2 delta=p-splash[i];
+          float burst=1.-smoothstep(1.,10.,abs(coast-splash[i].y+1.));
+          spray=max(spray,burst*(1.-smoothstep(.1,1.,length(delta/vec2(12.,5.))))*
+            smoothstep(-.42,.47,chop+delta.y*.03));
+        }
+        sea*=1.+offshore*(.072*chop+.045*rip);
+        sea=mix(sea,vec3(.93,.96,.99),clamp(.78*lip+.7*lace+.85*spray+trail*(.63+.32*chop),0.,.91));
+        vec2 sandUV=vec2(p.x,coast+12.-depth*.36+1.5*rip);
+        vec3 sand=texture2D(map,sandUV/size).rgb;
+        vec3 wet=mix(vec3(.31,.247,.184),sand,.31)*vec3(.77,.83,.9);
+        wet+=vec3(.06,.075,.08)*smoothstep(-14.,1.,edge);
+        texel.rgb=mix(texel.rgb,wet,smoothstep(-16.,-6.,depth));
+        texel.rgb=mix(texel.rgb,sea,smoothstep(-1.2,1.6,edge));
       }
-      texel.rgb *= 1.-shade;
+      if (depth < 6.) {
+        float shade=0.;
+        for(int i=0;i<3;i++){
+          float ground=.5*(shoes[i*2].y+shoes[i*2+1].y);
+          float pelvisHeight=ground-hips[i].y;
+          vec2 hip=vec2(hips[i].x-.58*pelvisHeight,ground+.11*pelvisHeight);
+          shade=max(shade,.42*shadeLine(p,hip,hip+vec2(-58.,11.),6.));
+          for (int j=0;j<2;j++) {
+            vec3 shoe=shoes[2*i+j];
+            shade=max(shade,.42*shadeLine(p,shoe.xy,hip,3.1));
+            shade=max(shade,shoe.z*.72*shadeLine(p,shoe.xy-vec2(9.,0.),shoe.xy+vec2(4.,0.),3.4));
+          }
+        }
+        texel.rgb*=1.-shade;
+      }
       diffuseColor *= texel;
     `,
       );
@@ -72,17 +153,21 @@ export function shoreWalk(gltf, reduced, invalidate) {
   track.clampWhenFinished = true;
   track.play();
   const get = (name) => group.getObjectByName(name);
-  const shoes = ["Green", "Yellow", "Black"].flatMap((name) => [
+  const actors = ["Green", "Yellow", "Black"];
+  const shoes = actors.flatMap((name) => [
     get(name + "_shoe0"),
     get(name + "_shoe1"),
   ]);
   const board = get("Surfboard");
-  const bather = get("Wader_torso");
+  const hips = actors.map((name) => get(name + "_torso"));
+  const feet = [get("Wader_shoe0"), get("Wader_shoe1")];
   const uniforms = {
+    foamMap: { value: foamTexture() },
     shoreTime: { value: 0 },
-    shoes: { value: shoes.map(() => new T.Vector2()) },
+    shoes: { value: shoes.map(() => new T.Vector3()) },
+    hips: { value: hips.map(() => new T.Vector2()) },
     board: { value: new T.Vector2() },
-    splash: { value: new T.Vector2() },
+    splash: { value: feet.map(() => new T.Vector2()) },
   };
   const ocean = get("Ocean");
   for (const m of [ocean, get("Foreshore")]) animateWater(m, uniforms);
@@ -133,14 +218,18 @@ export function shoreWalk(gltf, reduced, invalidate) {
       action.setTime(Math.min(clip.duration - 0.0001, time));
       uniforms.shoreTime.value = time;
       pixel(board, uniforms.board.value);
-      pixel(bather, uniforms.splash.value);
-      uniforms.splash.value.y += 57;
+      feet.forEach((m, i) => pixel(m, uniforms.splash.value[i]));
+      hips.forEach((m, i) => pixel(m, uniforms.hips.value[i]));
       shoes.forEach((m, i) => {
         const v = uniforms.shoes.value[i];
         pixel(m, v);
-        v.y =
+        const ground =
           [367, 367, 371][Math.floor(i / 2)] +
           0.026 * (v.x - [198, 313, 366][Math.floor(i / 2)]);
+        const air = Math.max(0, ground - v.y - 8);
+        v.x -= 0.6 * air;
+        v.y = ground + 0.13 * air;
+        v.z = Math.max(0, 1 - air / 9);
       });
       for (let i = 0; i < initial.length; i += 3) {
         const x = initial[i],

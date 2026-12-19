@@ -437,7 +437,8 @@ nav button[aria-pressed="true"] {
   scrollbar-width: none;
   gap: 4px;
 }
-.related {
+.related,
+.version {
   position: absolute;
   top: 12px;
   right: 16px;
@@ -447,6 +448,12 @@ nav button[aria-pressed="true"] {
   border-radius: 7px;
   text-decoration: none;
 }
+.version {
+  left: 16px;
+  right: auto;
+}
+.version:hover,
+.version:focus-visible,
 .related:hover,
 .related:focus-visible {
   background: #23574e;

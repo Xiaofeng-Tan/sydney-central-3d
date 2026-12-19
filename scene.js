@@ -35,6 +35,11 @@ const locations = {
     video: "assets/beach-dance.mp4",
     videoTitle: "SMPL 舞蹈",
   },
+  "walkers-photo": {
+    title: "迎浪漫步",
+    path: "/sydney-central-3d/walkers-photo/",
+    viewer: "harbour",
+  },
   walkers: {
     title: "迎浪漫步",
     path: "/sydney-central-3d/walkers/",
@@ -98,6 +103,7 @@ const { title, viewer = name, video, videoTitle } = locations[name];
 const isGate = name === "chinatown";
 const dancing = name === "warning";
 const walking = name === "walkers";
+const shorePhoto = name === "walkers-photo";
 const harbour = viewer === "harbour";
 const categories = { photo: [], video: [] };
 for (const [id, location] of Object.entries(locations)) {
@@ -159,7 +165,9 @@ document.body.innerHTML = `
   </header>
   <main>
     <canvas aria-label="三维场景，拖动或用方向键旋转" tabindex="0"></canvas>
-    ${video ? `<a class="related" href="${new URL(video, root)}" target="_blank" rel="noopener" aria-label="视频：${videoTitle}（新窗口）">视频 · ${videoTitle} ↗</a>` : ""}
+    ${walking ? `<a class="version" href="${locations["walkers-photo"].path}">查看照片版</a>` : ""}
+    ${shorePhoto ? `<a class="version" href="${locations.walkers.path}">查看视频版</a><a class="related" href="${new URL("IMG_7648.jpg", root)}" target="_blank" rel="noopener">高清原图 ↗</a>` : ""}
+    ${video ? `<a class="related" href="${new URL(video, root)}${walking ? "?v=shore2" : ""}" target="_blank" rel="noopener" aria-label="视频：${videoTitle}（新窗口）">视频 · ${videoTitle} ↗</a>` : ""}
     ${name === "outbound" ? `<a class="related" href="${locations.boat.path}">后续实拍 ↗</a>` : ""}
     <div id="info">${name === "boat" ? "视频重建" : "HEIC 静帧 · 单视角重建"}</div>
     <div id="angle"></div>
@@ -219,7 +227,7 @@ new ResizeObserver(centerCurrent).observe(places);
 const status = document.querySelector("#status");
 try {
   const model = new URL(`assets/${name}.glb`, root);
-  if (walking) model.searchParams.set("v", "shore1");
+  if (walking) model.searchParams.set("v", "shore2");
   const response = await fetch(model);
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const bytes = Number(response.headers.get("content-length"));
@@ -235,10 +243,10 @@ try {
       status.textContent = `正在载入${title} · ${Math.min(100, Math.round((100 * received) / bytes))}%`;
   }
   status.textContent = "正在准备 3D 场景…";
-  const { start } = await import(`./build/${viewer}.js?v=gallery17`);
+  const { start } = await import(`./build/${viewer}.js?v=shore2`);
   await start(
     await new Blob(parts).arrayBuffer(),
-    new URL(`assets/${name}-depth.png`, root).href,
+    new URL(`assets/${shorePhoto ? "walkers" : name}-depth.png`, root).href,
     (file) => new URL(`assets/${file}`, root).href,
   );
 } catch (err) {
