@@ -397,9 +397,11 @@ nav button[aria-pressed="true"] {
 }
 .scene-list {
   width: 100%;
-  gap: 16px;
+  flex-direction: column;
+  gap: 6px;
 }
 .categories {
+  width: min(100%, 420px);
   flex: none;
   gap: 3px;
   padding: 3px;
@@ -407,6 +409,7 @@ nav button[aria-pressed="true"] {
   border-radius: 10px;
 }
 .categories button {
+  flex: 1;
   padding: 7px 11px;
   gap: 6px;
 }
@@ -420,7 +423,7 @@ nav button[aria-pressed="true"] {
   opacity: 0.85;
 }
 .scene-strip {
-  flex: 1;
+  width: 100%;
 }
 .scene-strip button {
   display: none;
@@ -431,6 +434,7 @@ nav button[aria-pressed="true"] {
 .places {
   display: flex;
   align-items: center;
+  justify-content: safe center;
   width: 100%;
   min-width: 0;
   overflow-x: auto;
@@ -508,28 +512,25 @@ nav button[aria-pressed="true"] {
   .scene-strip[data-list="photo"] button {
     display: flex;
   }
-  .scene-list {
-    gap: 8px;
-  }
 }
 @media (max-width: 620px) {
   .scene-list {
-    flex-direction: column;
     gap: 5px;
   }
-  .categories,
-  .scene-strip {
-    width: 100%;
-  }
   .categories button {
-    flex: 1;
     padding-block: 5px;
   }
   .scene-strip[data-list="video"] a {
-    flex: 1;
-    padding-inline: 2px;
-    font-size: clamp(12px, 3.6vw, 14px);
+    flex: 1 0 auto;
+    padding-inline: 3px;
+    font-size: clamp(12px, 3.4vw, 14px);
     text-align: center;
+  }
+}
+@media (max-width: 400px) {
+  body[data-scene="skyline-flight"] :is(.related, .version) {
+    font-size: 12px;
+    padding: 7px 8px;
   }
 }
 @media (max-width: 400px) {

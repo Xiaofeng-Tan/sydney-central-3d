@@ -72,6 +72,13 @@ const locations = {
     path: "/sydney-central-3d/skyline/",
     viewer: "harbour",
   },
+  "skyline-flight": {
+    title: "维港飞行",
+    path: "/sydney-central-3d/skyline-flight/",
+    viewer: "harbour",
+    video: "assets/harbour-flight.mp4",
+    videoTitle: "哆啦飞越维港",
+  },
   tram: {
     title: "香港电车",
     path: "/sydney-central-3d/tram/",
@@ -94,6 +101,7 @@ const isGate = name === "chinatown";
 const dancing = name === "warning";
 const walking = name === "walkers";
 const shorePhoto = name === "walkers-photo";
+const flying = name === "skyline-flight";
 const harbour = viewer === "harbour";
 const categories = { photo: [], video: [] };
 for (const [id, location] of Object.entries(locations)) {
@@ -123,7 +131,7 @@ const stationControls = `
 const liveControls = `
   <div class="transport">
     <button id="motion" aria-pressed="false">播放动态</button>
-    <input id="clip-time" type="range" min="0" max="1000" value="0" aria-label="${dancing ? "舞蹈" : walking ? "迎浪漫步" : "快艇"}动画进度">
+    <input id="clip-time" type="range" min="0" max="1000" value="0" aria-label="${title}动画进度">
     <button id="slow" aria-pressed="false">慢放</button>
   </div>`;
 
@@ -155,6 +163,8 @@ document.body.innerHTML = `
   </header>
   <main>
     <canvas aria-label="三维场景，拖动或用方向键旋转" tabindex="0"></canvas>
+    ${name === "skyline" ? `<a class="version" href="${locations["skyline-flight"].path}">看哆啦戴竹蜻蜓飞行</a>` : ""}
+    ${flying ? `<a class="version" href="${locations.skyline.path}">查看照片版</a>` : ""}
     ${walking ? `<a class="version" href="${locations["walkers-photo"].path}">查看照片版</a>` : ""}
     ${shorePhoto ? `<a class="version" href="${locations.walkers.path}">查看视频版</a><a class="related" href="${new URL("IMG_7648.jpg", root)}" target="_blank" rel="noopener">高清原图 ↗</a>` : ""}
     ${video ? `<a class="related" href="${new URL(video, root)}${walking ? "?v=shore2" : ""}" target="_blank" rel="noopener" aria-label="视频：${videoTitle}（新窗口）">视频 · ${videoTitle} ↗</a>` : ""}
@@ -166,7 +176,7 @@ document.body.innerHTML = `
   <footer>
     <p>拖动旋转　滚轮或双指缩放　右键或双指平移</p>
     <div class="group">
-      ${name === "boat" || dancing || walking ? liveControls : ""}
+      ${name === "boat" || dancing || walking || flying ? liveControls : ""}
       ${harbour ? '<button id="focus" aria-pressed="false">只看主体</button>' : ""}
       ${isGate ? streetControls : stationControls}
       <button id="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v6h6M3 11a9 9 0 1 1 2 7"/></svg>原始视角</button>
@@ -216,7 +226,8 @@ new ResizeObserver(centerCurrent).observe(places);
 
 const status = document.querySelector("#status");
 try {
-  const model = new URL(`assets/${name}.glb`, root);
+  const modelName = flying ? "skyline" : name;
+  const model = new URL(`assets/${modelName}.glb`, root);
   if (walking) model.searchParams.set("v", "shore2");
   const response = await fetch(model);
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -233,10 +244,10 @@ try {
       status.textContent = `正在载入${title} · ${Math.min(100, Math.round((100 * received) / bytes))}%`;
   }
   status.textContent = "正在准备 3D 场景…";
-  const { start } = await import(`./build/${viewer}.js?v=shore2`);
+  const { start } = await import(`./build/${viewer}.js?v=${flying ? "flight1" : "shore2"}`);
   await start(
     await new Blob(parts).arrayBuffer(),
-    new URL(`assets/${shorePhoto ? "walkers" : name}-depth.png`, root).href,
+    new URL(`assets/${shorePhoto ? "walkers" : modelName}-depth.png`, root).href,
     (file) => new URL(`assets/${file}`, root).href,
   );
 } catch (err) {

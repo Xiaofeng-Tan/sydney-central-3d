@@ -3,6 +3,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { liveBoat } from "./live-boat.js";
 import { beachDance } from "./beach-dance.js";
 import { shoreWalk } from "./shore-walk.js";
+import { harbourFlight } from "./harbour-flight.js";
 
 // Match each model's projection and subject framing to its source photograph.
 const shots = {
@@ -85,6 +86,7 @@ export async function start(modelBuffer, depthURL, asset) {
     boat = name === "boat",
     dancing = name === "warning",
     walking = name === "walkers",
+    flying = name === "skyline-flight",
     reduced = matchMedia("(prefers-reduced-motion: reduce)").matches,
     {
       size: [W, H],
@@ -92,7 +94,7 @@ export async function start(modelBuffer, depthURL, asset) {
       focus: closeup,
       arc = 3.4,
       estimated,
-    } = shots[name];
+    } = shots[flying ? "skyline" : name];
   const rad = Math.PI / 180,
     clamp = T.MathUtils.clamp;
   const scene = new T.Scene(),
@@ -208,7 +210,7 @@ export async function start(modelBuffer, depthURL, asset) {
   function update() {
     cloud.visible = mode === "cloud";
     focus.disabled = cloud.visible;
-    if (boat || dancing || walking) {
+    if (boat || dancing || walking || flying) {
       for (const id of ["#motion", "#clip-time", "#slow"])
         $(id).disabled = cloud.visible || !live;
     }
@@ -246,6 +248,8 @@ export async function start(modelBuffer, depthURL, asset) {
                 : mode === "clay"
                   ? "白模 · 立体光照"
                   : "结构线框";
+    if (flying && mode === "model")
+      $("#info").textContent = "哆啦飞越维港 · 12 秒循环";
     document
       .querySelectorAll("[data-mode]")
       .forEach((b) =>
@@ -332,7 +336,7 @@ export async function start(modelBuffer, depthURL, asset) {
       isolated = !isolated;
       reset();
       if (isolated) {
-        [zoom, mx, my] = closeup;
+        [zoom, mx, my] = flying ? [4.5, 0, 0] : closeup;
       }
       update();
     };
@@ -379,6 +383,10 @@ export async function start(modelBuffer, depthURL, asset) {
         if (o.material.name === "Photo") texture = o.material.map;
       }
     });
+    if (flying)
+      live = harbourFlight(scene, dist, reduced, () => {
+        dirty = true;
+      });
     if (boat)
       live = await liveBoat(gltf, asset, reduced, () => {
         dirty = true;
@@ -413,7 +421,7 @@ export async function start(modelBuffer, depthURL, asset) {
         m,
         line,
         tex: m.material,
-        env: boat ? !m.name.startsWith("Vessel") : background.has(m.name),
+        env: flying || (boat ? !m.name.startsWith("Vessel") : background.has(m.name)),
       });
     }
     scene.add(new T.HemisphereLight(0xe5f4ff, 0x8b8994, 1.3));
