@@ -6,6 +6,7 @@ body {
   height: 100vh;
   height: 100dvh;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 1fr auto;
   overflow: hidden;
   background: #0e1115;
@@ -387,12 +388,24 @@ nav button[aria-pressed="true"] {
   }
 }
 
+.scene-list {
+  display: flex;
+  min-width: 0;
+  width: 100%;
+  align-items: center;
+}
+.scene-list button {
+  display: none;
+  font-size: 24px;
+  padding: 8px;
+  color: #92e4cd;
+}
 .places {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
+  width: 100%;
   justify-content: center;
-  gap: 6px;
+  gap: 4px;
 }
 .related {
   position: absolute;
@@ -409,11 +422,11 @@ nav button[aria-pressed="true"] {
   background: #23574e;
 }
 .places a {
-  padding: 9px 13px;
+  padding: 5px 8px;
   line-height: 22px;
   text-decoration: none;
   color: #b1bbc2;
-  font-size: 16px;
+  font-size: 15px;
   white-space: nowrap;
   border-radius: 7px;
   font-weight: 500;
@@ -433,18 +446,10 @@ nav button[aria-pressed="true"] {
   color: #8ae0cd;
   margin-left: 8px;
 }
-@media (max-width: 1560px) {
+@media (max-width: 1900px) {
   header {
     flex-direction: column;
     gap: 7px;
-  }
-  .places {
-    width: 100%;
-    justify-content: center;
-  }
-  .places a {
-    padding: 5px 8px;
-    font-size: clamp(13px, 3.7vw, 15px);
   }
   nav {
     width: 100%;
@@ -454,10 +459,12 @@ nav button[aria-pressed="true"] {
     padding: 6px;
   }
 }
-@media (max-width: 1000px) {
+@media (max-width: 1460px) {
   .places {
     display: grid;
-    grid-template-columns: 1.2fr repeat(4, 1fr);
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+    max-width: 1080px;
+    margin: auto;
     text-align: center;
     gap: 2px;
   }
@@ -465,9 +472,21 @@ nav button[aria-pressed="true"] {
     padding: 4px 0;
   }
 }
-@media (max-width: 590px) {
+@media (max-width: 855px), (max-height: 530px) and (max-width: 1460px) {
+  .scene-list button {
+    display: flex;
+  }
+  .places {
+    display: flex;
+    min-width: 0;
+    overflow-x: auto;
+    justify-content: flex-start;
+    scrollbar-width: none;
+  }
   .places a {
-    font-size: clamp(12px, 3.55vw, 15px);
+    flex: none;
+    padding: 6px 8px;
+    font-size: 14px;
   }
 }
 @media (max-width: 400px) {
@@ -488,13 +507,6 @@ nav button[aria-pressed="true"] {
   header {
     flex-direction: column;
     gap: 3px;
-  }
-  .places {
-    display: flex;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    justify-content: flex-start;
-    width: 100%;
   }
   .places a {
     padding: 2px 7px;

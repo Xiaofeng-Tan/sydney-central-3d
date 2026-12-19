@@ -46,6 +46,41 @@ const locations = {
     path: "/sydney-central-3d/inlet/",
     viewer: "harbour",
   },
+  street: {
+    title: "街道与巴士",
+    path: "/sydney-central-3d/street/",
+    viewer: "harbour",
+  },
+  twilight: {
+    title: "海边暮色",
+    path: "/sydney-central-3d/twilight/",
+    viewer: "harbour",
+  },
+  skyline: {
+    title: "维港天际线",
+    path: "/sydney-central-3d/skyline/",
+    viewer: "harbour",
+  },
+  sunset: {
+    title: "树影落日",
+    path: "/sydney-central-3d/sunset/",
+    viewer: "harbour",
+  },
+  tram: {
+    title: "香港电车",
+    path: "/sydney-central-3d/tram/",
+    viewer: "harbour",
+  },
+  wind: {
+    title: "海上风场",
+    path: "/sydney-central-3d/wind/",
+    viewer: "harbour",
+  },
+  shops: {
+    title: "澳门街铺",
+    path: "/sydney-central-3d/shops/",
+    viewer: "harbour",
+  },
 };
 const name = document.body.dataset.scene;
 const { title, viewer = name } = locations[name];
@@ -87,7 +122,11 @@ const liveControls = `
 
 document.body.innerHTML = `
   <header>
-    <div class="places" role="navigation" aria-label="3D 场景">${links}</div>
+    <div class="scene-list" role="navigation" aria-label="3D 场景">
+      <button id="prev-places" aria-label="向左浏览场景">‹</button>
+      <div class="places">${links}</div>
+      <button id="next-places" aria-label="向右浏览场景">›</button>
+    </div>
     <nav aria-label="显示方式">
       <button data-mode="model" aria-pressed="true">纹理模型</button>
       ${harbour ? '<button data-mode="clay" aria-pressed="false">白模</button>' : ""}
@@ -115,6 +154,29 @@ document.body.innerHTML = `
     </div>
   </footer>`;
 
+const places = document.querySelector(".places");
+const previous = document.querySelector("#prev-places");
+const next = document.querySelector("#next-places");
+function updateArrows() {
+  previous.disabled = places.scrollLeft < 1;
+  next.disabled =
+    places.scrollLeft + places.clientWidth >= places.scrollWidth - 1;
+}
+for (const [button, direction] of [
+  [previous, -1],
+  [next, 1],
+]) {
+  button.onclick = () =>
+    places.scrollBy({ left: direction * places.clientWidth * 0.85 });
+}
+places.addEventListener("scroll", updateArrows);
+new ResizeObserver(() => {
+  places
+    .querySelector("[aria-current]")
+    .scrollIntoView({ block: "nearest", inline: "center" });
+  updateArrows();
+}).observe(places);
+
 const status = document.querySelector("#status");
 try {
   const model = new URL(`assets/${name}.glb`, root);
@@ -134,7 +196,7 @@ try {
       status.textContent = `正在载入${title} · ${Math.min(100, Math.round((100 * received) / bytes))}%`;
   }
   status.textContent = "正在准备 3D 场景…";
-  const { start } = await import(`./build/${viewer}.js?v=shore1`);
+  const { start } = await import(`./build/${viewer}.js?v=gallery17`);
   await start(
     await new Blob(parts).arrayBuffer(),
     new URL(`assets/${name}-depth.png`, root).href,
