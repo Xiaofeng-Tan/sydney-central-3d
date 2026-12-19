@@ -95,6 +95,7 @@ document.body.innerHTML = `
   </header>
   <main>
     <canvas aria-label="三维场景，拖动或用方向键旋转" tabindex="0"></canvas>
+    ${isGate ? `<a class="related" href="${new URL("assets/chinatown-thai.mp4", root)}" target="_blank" rel="noopener" aria-label="视频：SMPL 泰拳表演（新窗口）">视频 · SMPL 泰拳 ↗</a>` : ""}
     ${name === "outbound" ? `<a class="related" href="${locations.boat.path}">后续实拍 ↗</a>` : ""}
     <div id="info">${name === "boat" ? "视频重建" : "HEIC 静帧 · 单视角重建"}</div>
     <div id="angle"></div>
