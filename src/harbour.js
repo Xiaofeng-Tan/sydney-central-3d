@@ -9,14 +9,12 @@ export async function start(modelBuffer, depthURL, asset) {
     focus = $("#focus"),
     status = $("#status");
   const name = document.body.dataset.scene,
-    night = name === "opera",
     boat = name === "boat",
     beach = name === "beach",
     reduced = matchMedia("(prefers-reduced-motion: reduce)").matches,
     W = 1024,
-    H =
-      boat || beach ? 768 : night ? (1024 * 2173) / 3547 : (1024 * 2010) / 2666;
-  const dist = { opera: 161, lighthouse: 527, boat: 230, beach: 354 }[name],
+    H = boat || beach ? 768 : (1024 * 2010) / 2666;
+  const dist = { lighthouse: 527, boat: 230, beach: 354 }[name],
     rad = Math.PI / 180,
     clamp = T.MathUtils.clamp;
   const scene = new T.Scene(),
@@ -43,7 +41,7 @@ export async function start(modelBuffer, depthURL, asset) {
     side: T.DoubleSide,
   });
   const wires = new T.LineBasicMaterial({
-    color: night ? 0xa9dbe4 : 0xffc486,
+    color: 0xffc486,
     transparent: true,
     opacity: 0.56,
   });
@@ -247,9 +245,9 @@ export async function start(modelBuffer, depthURL, asset) {
       isolated = !isolated;
       reset();
       if (isolated) {
-        zoom = boat ? 3.85 : night || beach ? 1 : 1.55;
-        mx = boat ? -9.5 : night || beach ? 0 : 21;
-        my = boat ? -2.9 : night ? 2 : -1;
+        zoom = boat ? 3.85 : beach ? 1 : 1.55;
+        mx = boat ? -9.5 : beach ? 0 : 21;
+        my = boat ? -2.9 : -1;
       }
       update();
     };

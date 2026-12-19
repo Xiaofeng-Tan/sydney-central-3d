@@ -440,12 +440,12 @@ nav button[aria-pressed="true"] {
 }
 @media (max-width: 520px) {
   .places {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    flex-wrap: wrap;
     text-align: center;
     gap: 2px;
   }
   .places a {
+    flex: auto;
     padding-block: 4px;
   }
 }

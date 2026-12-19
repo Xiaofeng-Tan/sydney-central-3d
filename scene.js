@@ -10,7 +10,6 @@ document.head.append(icon);
 const locations = {
   central: { title: "中央车站", path: "/sydney-central-3d/" },
   chinatown: { title: "唐人街", path: "/chinatown-3d/" },
-  opera: { title: "悉尼歌剧院", path: "/opera-house-3d/", viewer: "harbour" },
   lighthouse: { title: "日落灯塔", path: "/lighthouse-3d/", viewer: "harbour" },
   boat: {
     title: "快艇掠海",
