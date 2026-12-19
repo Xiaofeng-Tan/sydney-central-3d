@@ -31,11 +31,6 @@ const locations = {
     path: "/sydney-central-3d/walkers/",
     viewer: "harbour",
   },
-  dog: {
-    title: "蓝眼小狗",
-    path: "/sydney-central-3d/dog/",
-    viewer: "harbour",
-  },
   bend: {
     title: "临海弯道",
     path: "/sydney-central-3d/bend/",

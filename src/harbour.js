@@ -14,7 +14,6 @@ const shots = {
   beach: { size: [1024, 768], dist: 354, focus: [1, 0, -1] },
   warning: { size: [768, 1024], dist: 358, focus: [2.55, -1.3, -4.5] },
   walkers: { size: [768, 576], dist: 268, focus: [1.7, -9, 2] },
-  dog: { size: [768, 576], dist: 107, focus: [1.05, 0, 0], arc: 1.8 },
   bend: {
     size: [576, 768],
     dist: 107.2,
@@ -36,8 +35,6 @@ const background = new Set([
   "Foreshore",
   "Coastal_road",
   "Grassy_bank",
-  "Paving",
-  "Behind_shoulder",
   "Breakwater",
   "Rocks",
   "Hills",
