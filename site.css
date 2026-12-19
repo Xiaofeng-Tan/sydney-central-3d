@@ -225,6 +225,74 @@ body:not(.ready) button {
 .group {
   gap: 10px;
 }
+.actors,
+.transport {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+#person {
+  font: inherit;
+  color: #cefff0;
+  background: #183b34;
+  border: 1px solid #336357;
+  border-radius: 7px;
+  padding: 7px 8px;
+  height: 36px;
+  cursor: pointer;
+}
+#person:focus-visible {
+  outline: 2px solid #8fe0c2;
+}
+#person:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+body[data-scene="chinatown"] #info {
+  display: block;
+}
+@media (max-width: 1140px) {
+  body[data-scene="chinatown"] footer p {
+    display: none;
+  }
+  body[data-scene="chinatown"] footer {
+    justify-content: center;
+  }
+}
+@media (max-width: 700px) {
+  body[data-scene="chinatown"] .group {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    width: 100%;
+    gap: 7px 4px;
+  }
+  body[data-scene="chinatown"] .actors {
+    justify-content: space-between;
+  }
+  .transport {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  body[data-scene="chinatown"] #seek {
+    flex: 1;
+  }
+  body[data-scene="chinatown"] #clock {
+    display: inline;
+    font-size: 12px;
+  }
+  body[data-scene="chinatown"] .group button {
+    padding: 7px 9px;
+  }
+  body[data-scene="chinatown"] #person {
+    padding: 5px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 365px) {
+  body[data-scene="chinatown"] #home svg {
+    display: none;
+  }
+}
 .group [aria-pressed="true"] {
   background: #23574e;
   color: #d2fff0;

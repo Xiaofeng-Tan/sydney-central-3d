@@ -1,9 +1,11 @@
 const root = new URL("./", import.meta.url);
 const icon = document.createElement("link");
 icon.rel = "icon";
-icon.href = "data:image/svg+xml," + encodeURIComponent(
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#153833"/><path d="M16 4 27 10v12L16 28 5 22V10z M5 10l11 6 11-6 M16 16v12" stroke="#92e4cd" stroke-width="2" fill="none"/></svg>',
-);
+icon.href =
+  "data:image/svg+xml," +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#153833"/><path d="M16 4 27 10v12L16 28 5 22V10z M5 10l11 6 11-6 M16 16v12" stroke="#92e4cd" stroke-width="2" fill="none"/></svg>',
+  );
 document.head.append(icon);
 const isGate = document.body.dataset.scene === "chinatown";
 const locations = [
@@ -18,10 +20,20 @@ const links = locations
   .join("");
 
 const streetControls = `
-  <button id="person" aria-pressed="true">SMPL 行人</button>
-  <button id="play">暂停</button>
-  <input id="seek" aria-label="步行动画时间" type="range" min="0" max="319" value="0" step="1">
-  <span id="clock">0.0 s</span>`;
+  <div class="actors">
+    <select id="person" aria-label="SMPL 动作">
+      <option value="thai">泰拳表演</option>
+      <option value="walk">SMPL 行走</option>
+      <option value="none">隐藏 SMPL</option>
+    </select>
+    <button id="jog" aria-pressed="true">跑者</button>
+    <button id="closeup" aria-pressed="false">近景</button>
+  </div>
+  <div class="transport">
+    <button id="play">暂停</button>
+    <input id="seek" aria-label="动画时间" type="range" min="0" max="319" value="0" step="1">
+    <span id="clock">0.0 s</span>
+  </div>`;
 const stationControls = `
   <button id="play" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="10" ry="5" transform="rotate(-27 12 12)"/><circle cx="12" cy="12" r="2"/></svg>自动环绕</button>`;
 
@@ -70,6 +82,7 @@ try {
   await start(
     await new Blob(parts).arrayBuffer(),
     new URL(`assets/${name}-depth.png`, root).href,
+    (file) => new URL(`assets/${file}`, root).href,
   );
 } catch (err) {
   console.error(err);

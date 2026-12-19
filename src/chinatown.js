@@ -1,6 +1,7 @@
 import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-export async function start(modelBuffer, depthURL) {
+import { performanceTracks, projectShadow } from "./performance.js";
+export async function start(modelBuffer, depthURL, asset) {
   const $ = (s) => document.querySelector(s),
     canvas = $("canvas"),
     stage = $("main"),
@@ -13,7 +14,9 @@ export async function start(modelBuffer, depthURL) {
     clamp = T.MathUtils.clamp;
   const seek = $("#seek"),
     play = $("#play"),
-    person = $("#person");
+    person = $("#person"),
+    jog = $("#jog"),
+    closeup = $("#closeup");
   let r,
     group,
     walker,
@@ -30,7 +33,9 @@ export async function start(modelBuffer, depthURL) {
     zoom = 1;
   let mode = "model",
     playing = true,
-    visible = true,
+    running = true,
+    close = false,
+    animate,
     time = 0,
     dirty = true,
     wireWalker,
@@ -49,7 +54,9 @@ export async function start(modelBuffer, depthURL) {
     camera.zoom = zoom;
     camera.updateProjectionMatrix();
     camera.projectionMatrix.elements[9] =
-      (26 / 1850) * camera.projectionMatrix.elements[5];
+      ((close ? -213 : 26) / 1850) * camera.projectionMatrix.elements[5];
+    camera.projectionMatrix.elements[8] =
+      ((close ? 88 : 0) / 1850) * camera.projectionMatrix.elements[0];
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     camera.position.set(
       mx + dist * Math.sin(yaw) * Math.cos(pitch),
@@ -65,10 +72,13 @@ export async function start(modelBuffer, depthURL) {
     group.visible = mode === "model";
     cloud.visible = mode === "cloud";
     lines.visible = mode === "wire";
-    walker.visible = visible;
-    wireWalker.visible = visible && lines.visible;
-    shadow.visible = visible && group.visible;
-    if (visible) {
+    const walking = person.value === "walk";
+    const thai = person.value === "thai";
+    walker.visible = walking;
+    wireWalker.visible = walking && lines.visible;
+    shadow.visible = walking && group.visible;
+    animate(time, mode, thai, running);
+    if (walking) {
       mixer.setTime(Math.min(time, 319 / 30 - 0.0001));
       const inSun = T.MathUtils.smoothstep(walker.position.z, -24.6, -23.1);
       sun.intensity = 0.35 + 2.7 * inSun;
@@ -76,33 +86,42 @@ export async function start(modelBuffer, depthURL) {
       shadow.material.opacity = 0.08 + 0.38 * inSun;
       wireWalker.position.copy(walker.position);
       shadow.matrix
-        .makeTranslation(0, 0.009, 0)
-        .multiply(
-          new T.Matrix4().set(
-            1,
-            -0.645,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            -0.315,
-            1,
-            0,
-            0,
-            0,
-            0,
-            1,
-          ),
-        )
+        .copy(projectShadow)
         .multiply(
           new T.Matrix4().makeTranslation(...walker.position.toArray()),
         );
       shadow.matrixWorldNeedsUpdate = true;
-      seek.value = Math.round(time * 30);
-      $("#clock").textContent = time.toFixed(1) + " s";
+    } else {
+      sun.intensity = 2.9;
+      sky.intensity = 1.95;
+    }
+    seek.value = Math.min(319, Math.round(time * 30));
+    $("#clock").textContent = time.toFixed(1) + " s";
+    if (mode === "model") {
+      const frame = Math.round(time * 30);
+      const label =
+        frame < 14
+          ? "起势"
+          : frame < 46
+            ? "左右直拳"
+            : frame < 59
+              ? "横肘"
+              : frame < 93
+                ? "提膝"
+                : frame < 125
+                  ? "前蹬"
+                  : frame < 178
+                    ? "高扫踢"
+                    : frame < 214
+                      ? "直拳接肘"
+                      : frame < 265
+                        ? "腾空换膝"
+                        : "收势致礼";
+      info.textContent = thai
+        ? `泰拳空击 · ${label}`
+        : walking
+          ? "SMPL 行走"
+          : "照片纹理 · 单视角重建";
     }
     r.render(scene, camera);
     dirty = false;
@@ -110,7 +129,7 @@ export async function start(modelBuffer, depthURL) {
       `${(yaw / deg).toFixed(1)}°  /  ${Math.round(zoom * 100)}%`;
   }
   function tick(t) {
-    if (playing && visible && mode !== "cloud" && t - previous >= 30) {
+    if (playing && !play.disabled && t - previous >= 30) {
       time = (time + Math.min(0.12, (t - previous) / 1000)) % (320 / 30);
       dirty = true;
       previous = t;
@@ -120,6 +139,8 @@ export async function start(modelBuffer, depthURL) {
   }
   function reset() {
     yaw = pitch = mx = my = 0;
+    close = false;
+    closeup.setAttribute("aria-pressed", "false");
     zoom = 1;
     dirty = true;
   }
@@ -145,10 +166,13 @@ export async function start(modelBuffer, depthURL) {
     dirty = true;
   }
   function refresh() {
-    person.setAttribute("aria-pressed", String(visible));
+    jog.setAttribute("aria-pressed", String(running));
     play.textContent = playing ? "暂停" : "播放";
-    play.disabled = seek.disabled = !visible || mode === "cloud";
+    play.disabled = seek.disabled =
+      mode === "cloud" ||
+      (person.value === "none" && (!running || mode !== "model"));
     person.disabled = mode === "cloud";
+    jog.disabled = mode !== "model";
     dirty = true;
   }
   function setup() {
@@ -196,8 +220,20 @@ export async function start(modelBuffer, depthURL) {
       playing = !playing;
       refresh();
     };
-    person.onclick = () => {
-      visible = !visible;
+    person.onchange = () => {
+      time = 0;
+      refresh();
+    };
+    jog.onclick = () => {
+      running = !running;
+      refresh();
+    };
+    closeup.onclick = () => {
+      const enable = !close;
+      reset();
+      close = enable;
+      zoom = close ? 2.95 : 1;
+      closeup.setAttribute("aria-pressed", String(close));
       refresh();
     };
     seek.oninput = () => {
@@ -207,7 +243,11 @@ export async function start(modelBuffer, depthURL) {
     };
     window.onkeydown = (e) => {
       if (e.key === "Escape") reset();
-      if (e.key.startsWith("Arrow") && e.target !== seek) {
+      if (
+        e.key.startsWith("Arrow") &&
+        e.target !== seek &&
+        e.target !== person
+      ) {
         e.preventDefault();
         rotate(
           (+(e.key === "ArrowRight") - +(e.key === "ArrowLeft")) * 0.012,
@@ -243,6 +283,8 @@ export async function start(modelBuffer, depthURL) {
     const gltf = await new GLTFLoader().parseAsync(modelBuffer, "");
     group = gltf.scene;
     scene.add(group);
+    r.localClippingEnabled = true;
+    group.getObjectByName("Runner").removeFromParent();
     walker = group.getObjectByName("Walker");
     mixer = new T.AnimationMixer(group);
     mixer.clipAction(gltf.animations[0]).play();
@@ -291,6 +333,7 @@ export async function start(modelBuffer, depthURL) {
       );
     });
     scene.add(lines);
+    animate = await performanceTracks(scene, group, walker, asset);
     const im = new Image();
     im.src = depthURL;
     await im.decode();
