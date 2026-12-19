@@ -1,7 +1,8 @@
 import * as T from "three";
+import { runnerFrame, raiseStreet } from "./street-path.js";
 
 // The pulse of the original walk and the two new tracks share a 320-frame loop.
-const ORIGIN = new T.Vector3(1.56, 0, -21.65);
+const ORIGIN = new T.Vector3(2, 0, -21.65);
 const VERTICAL = new T.Vector3(0, 1, 0);
 export const projectShadow = new T.Matrix4().set(
   1,
@@ -107,7 +108,8 @@ function createRunner(atlas) {
   atlas.generateMipmaps = false;
   atlas.minFilter = T.LinearFilter;
   const plane = new T.PlaneGeometry(1.18, 2.006);
-  plane.translate(-0.02, 0.826, 0);
+  // Align the lowest opaque shoe pixel in the 24-frame atlas with the road.
+  plane.translate(-0.02, 0.846, 0);
   const runner = new T.Mesh(
     plane,
     new T.MeshBasicMaterial({
@@ -118,6 +120,7 @@ function createRunner(atlas) {
     }),
   );
   runner.material.forceSinglePass = true;
+  runner.matrixAutoUpdate = false;
   const shade = new T.Mesh(
     plane,
     new T.MeshBasicMaterial({
@@ -134,13 +137,12 @@ function createRunner(atlas) {
   runner.material.clippingPlanes = shade.material.clippingPlanes = [
     new T.Plane(new T.Vector3(0, 1, -358 / 1850), -3.68).normalize(),
   ];
-  const planeProjection = new T.Matrix4();
   function pose(time) {
     const frame = Math.floor(32 * time) % 24;
     atlas.offset.set((frame % 6) / 6, (3 - Math.floor(frame / 6)) / 4);
-    const z = -35.6 + 2.5 * time;
-    const x = 0.78 - 0.075 * time - 0.007 * time * time;
-    runner.position.set(x, 0, z);
+    runnerFrame(time, runner.matrix);
+    runner.matrixWorldNeedsUpdate = true;
+    const z = runner.matrix.elements[14];
     const brightness = T.MathUtils.smoothstep(z, -24.5, -23);
     const opacity =
       T.MathUtils.smoothstep(time, 0, 0.28) *
@@ -148,9 +150,7 @@ function createRunner(atlas) {
     runner.material.color.setScalar(0.41 + 0.59 * brightness);
     runner.material.opacity = opacity;
     shade.material.opacity = opacity * (0.08 + 0.36 * brightness);
-    shade.matrix
-      .copy(projectShadow)
-      .multiply(planeProjection.makeTranslation(x, 0, z));
+    shade.matrix.copy(runner.matrix).multiply(projectShadow);
     shade.matrixWorldNeedsUpdate = true;
   }
   return { runner, shade, pose };
@@ -167,6 +167,7 @@ export async function performanceTracks(scene, group, walker, asset) {
     loader.loadAsync(asset("street-clean.webp")),
   ]);
   const road = group.getObjectByName("Street_paving");
+  raiseStreet(road);
   // Replace only the original runner's footprint and baked shadow in the paving.
   const canvas = document.createElement("canvas"),
     ctx = canvas.getContext("2d");

@@ -13,7 +13,7 @@ const locations = {
     title: "唐人街",
     path: "/chinatown-3d/",
     video: "assets/chinatown-thai.mp4",
-    videoTitle: "SMPL 泰拳",
+    videoTitle: "上坡与泰拳",
   },
   lighthouse: { title: "日出灯塔", path: "/lighthouse-3d/", viewer: "harbour" },
   boat: {
@@ -111,8 +111,9 @@ for (const [id, location] of Object.entries(locations)) {
 const streetControls = `
   <div class="actors">
     <select id="person" aria-label="SMPL 动作">
+      <option value="both">上坡 + 泰拳</option>
       <option value="thai">泰拳表演</option>
-      <option value="walk">SMPL 行走</option>
+      <option value="walk">SMPL 上坡</option>
       <option value="none">隐藏 SMPL</option>
     </select>
     <button id="jog" aria-pressed="true">跑者</button>
@@ -165,7 +166,7 @@ document.body.innerHTML = `
     ${flying ? `<a class="version" href="${locations.skyline.path}">查看照片版</a>` : ""}
     ${walking ? `<a class="version" href="${locations["walkers-photo"].path}">查看照片版</a>` : ""}
     ${shorePhoto ? `<a class="version" href="${locations.walkers.path}">查看视频版</a><a class="related" href="${new URL("IMG_7648.jpg", root)}" target="_blank" rel="noopener">高清原图 ↗</a>` : ""}
-    ${video ? `<a class="related" href="${new URL(video, root)}${walking ? "?v=shore2" : ""}" target="_blank" rel="noopener" aria-label="视频：${videoTitle}（新窗口）">视频 · ${videoTitle} ↗</a>` : ""}
+    ${video ? `<a class="related" href="${new URL(video, root)}${isGate ? "?v=duo1" : ""}${walking ? "?v=shore2" : ""}" target="_blank" rel="noopener" aria-label="视频：${videoTitle}（新窗口）">视频 · ${videoTitle} ↗</a>` : ""}
     ${name === "boat" ? `<a class="related" href="${new URL("Speedboat.jpg", root)}" target="_blank" rel="noopener">查看照片 ↗</a>` : ""}
     <div id="info">${name === "boat" ? "照片 · 估算深度" : "HEIC 静帧 · 单视角重建"}</div>
     <div id="angle"></div>
@@ -243,7 +244,7 @@ try {
       status.textContent = `正在载入${title} · ${Math.min(100, Math.round((100 * received) / bytes))}%`;
   }
   status.textContent = "正在准备 3D 场景…";
-  const { start } = await import(`./build/${viewer}.js?v=still1`);
+  const { start } = await import(`./build/${viewer}.js?v=${isGate ? "duo1" : "still1"}`);
   await start(
     await new Blob(parts).arrayBuffer(),
     new URL(`assets/${shorePhoto ? "walkers" : modelName}-depth.png`, root).href,

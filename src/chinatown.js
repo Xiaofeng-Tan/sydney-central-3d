@@ -1,6 +1,7 @@
 import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { performanceTracks, projectShadow } from "./performance.js";
+import { bindWalk } from "./street-path.js";
 export async function start(modelBuffer, depthURL, asset) {
   const $ = (s) => document.querySelector(s),
     canvas = $("canvas"),
@@ -24,8 +25,7 @@ export async function start(modelBuffer, depthURL, asset) {
     lines,
     cloud,
     shadow,
-    sun,
-    sky,
+    placeWalker,
     yaw = 0,
     pitch = 0,
     mx = 0,
@@ -57,9 +57,9 @@ export async function start(modelBuffer, depthURL, asset) {
     camera.zoom = zoom;
     camera.updateProjectionMatrix();
     camera.projectionMatrix.elements[9] =
-      ((close ? -213 : 26) / 1850) * camera.projectionMatrix.elements[5];
+      ((close ? -205 : 26) / 1850) * camera.projectionMatrix.elements[5];
     camera.projectionMatrix.elements[8] =
-      ((close ? 88 : 0) / 1850) * camera.projectionMatrix.elements[0];
+      ((close ? 32 : 0) / 1850) * camera.projectionMatrix.elements[0];
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     camera.position.set(
       mx + dist * Math.sin(yaw) * Math.cos(pitch),
@@ -75,28 +75,19 @@ export async function start(modelBuffer, depthURL, asset) {
     group.visible = mode === "model";
     cloud.visible = mode === "cloud";
     lines.visible = mode === "wire";
-    const walking = person.value === "walk";
-    const thai = person.value === "thai";
+    const both = person.value === "both";
+    const walking = both || person.value === "walk";
+    const thai = both || person.value === "thai";
     walker.visible = walking;
     wireWalker.visible = walking && lines.visible;
     shadow.visible = walking && group.visible;
     animate(time, mode, thai, running);
     if (walking) {
       mixer.setTime(Math.min(time, 319 / 30 - 0.0001));
-      const inSun = T.MathUtils.smoothstep(walker.position.z, -24.6, -23.1);
-      sun.intensity = 0.35 + 2.7 * inSun;
-      sky.intensity = 1.05 + 0.86 * inSun;
+      const depth = placeWalker(time);
+      const inSun = T.MathUtils.smoothstep(-depth, -24.6, -23.1);
+      walker.material.color.setScalar(0.39 + 0.61 * inSun);
       shadow.material.opacity = 0.08 + 0.38 * inSun;
-      wireWalker.position.copy(walker.position);
-      shadow.matrix
-        .copy(projectShadow)
-        .multiply(
-          new T.Matrix4().makeTranslation(...walker.position.toArray()),
-        );
-      shadow.matrixWorldNeedsUpdate = true;
-    } else {
-      sun.intensity = 2.9;
-      sky.intensity = 1.95;
     }
     seek.value = Math.min(319, Math.round(time * 30));
     $("#clock").textContent = time.toFixed(1) + " s";
@@ -121,9 +112,9 @@ export async function start(modelBuffer, depthURL, asset) {
                         ? "腾空换膝"
                         : "收势致礼";
       info.textContent = thai
-        ? `SMPL 泰拳空击 · ${label}`
+        ? `SMPL ${both ? "上坡 + " : ""}泰拳 · ${label}`
         : walking
-          ? "SMPL 行走"
+          ? "SMPL 上坡行走"
           : "HEIC 静帧 · 单视角重建";
     }
     r.render(scene, camera);
@@ -255,7 +246,8 @@ export async function start(modelBuffer, depthURL, asset) {
       const enable = !close;
       reset();
       close = enable;
-      zoom = close ? 2.95 : 1;
+      // Leave room for the full extension of the high kick on narrow screens.
+      zoom = close ? Math.min(2.58, 2.08 * Math.max(1, camera.aspect * 0.75)) : 1;
       closeup.setAttribute("aria-pressed", String(close));
       refresh();
     };
@@ -335,9 +327,9 @@ export async function start(modelBuffer, depthURL, asset) {
     wireWalker.morphTargetInfluences = walker.morphTargetInfluences;
     wireWalker.frustumCulled = false;
     scene.add(wireWalker);
-    sky = new T.HemisphereLight(0xe3f4ff, 0xffead7, 2);
+    const sky = new T.HemisphereLight(0xe3f4ff, 0xffead7, 1.95);
     scene.add(sky);
-    sun = new T.DirectionalLight(0xfff1d6, 3);
+    const sun = new T.DirectionalLight(0xfff1d6, 2.9);
     sun.position.set(0.645, 1, 0.315);
     scene.add(sun);
     let texture;
@@ -347,6 +339,17 @@ export async function start(modelBuffer, depthURL, asset) {
       opacity: 0.52,
       transparent: true,
     });
+    animate = await performanceTracks(scene, group, walker, asset);
+    placeWalker = bindWalk(walker, gltf.animations[0], wireWalker, shadow, projectShadow);
+    // The fighter retains the original blue kit and full sunlight. Only the
+    // walker changes colour and enters the shade under the gate.
+    walker.material = walker.material.clone();
+    const colors = walker.geometry.getAttribute("color").clone();
+    const amber = new T.Color(0xffad34);
+    for (let i = 0; i < colors.count; i++)
+      if (colors.getX(i) < 0.02 && colors.getY(i) > 0.25)
+        colors.setXYZ(i, amber.r, amber.g, amber.b);
+    walker.geometry.setAttribute("color", colors);
     group.traverse((m) => {
       if (!m.isMesh || m === walker) return;
       m.material.map.anisotropy = 4;
@@ -357,7 +360,6 @@ export async function start(modelBuffer, depthURL, asset) {
       );
     });
     scene.add(lines);
-    animate = await performanceTracks(scene, group, walker, asset);
     const im = new Image();
     im.src = depthURL;
     await im.decode();
