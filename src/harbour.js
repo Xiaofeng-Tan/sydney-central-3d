@@ -2,6 +2,7 @@ import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { liveBoat } from "./live-boat.js";
 import { beachDance } from "./beach-dance.js";
+import { shoreWalk } from "./shore-walk.js";
 
 // Match each model's projection and subject framing to its source photograph.
 const shots = {
@@ -14,7 +15,7 @@ const shots = {
   boat: { size: [1024, 768], dist: 230, focus: [3.85, -9.5, -2.9] },
   beach: { size: [1024, 768], dist: 354, focus: [1, 0, -1] },
   warning: { size: [768, 1024], dist: 358, focus: [1.35, 10, -13], arc: 2.7 },
-  walkers: { size: [768, 576], dist: 268, focus: [1.7, -9, 2] },
+  walkers: { size: [768, 576], dist: 268, focus: [1.7, -2, 1] },
   bend: {
     size: [576, 768],
     dist: 107.2,
@@ -51,6 +52,7 @@ export async function start(modelBuffer, depthURL, asset) {
   const name = document.body.dataset.scene,
     boat = name === "boat",
     dancing = name === "warning",
+    walking = name === "walkers",
     reduced = matchMedia("(prefers-reduced-motion: reduce)").matches,
     {
       size: [W, H],
@@ -115,10 +117,10 @@ export async function start(modelBuffer, depthURL, asset) {
     camera.updateProjectionMatrix();
     const a = yaw * rad,
       b = pitch * rad;
-    const target = isolated && boat ? live.boat.position : null;
+    const target = isolated ? (boat ? live.boat.position : live?.target) : null;
     const tx = mx + (target?.x ?? 0);
     const ty = my + (target?.y ?? 0);
-    const tz = target ? 8.4 + target.z : 0;
+    const tz = target ? (boat ? 8.4 : 0) + target.z : 0;
     camera.position.set(
       tx + dist * Math.sin(a) * Math.cos(b),
       ty + dist * Math.sin(b),
@@ -174,7 +176,7 @@ export async function start(modelBuffer, depthURL, asset) {
   function update() {
     cloud.visible = mode === "cloud";
     focus.disabled = cloud.visible;
-    if (boat || dancing) {
+    if (boat || dancing || walking) {
       for (const id of ["#motion", "#clip-time", "#slow"])
         $(id).disabled = cloud.visible || !live;
     }
@@ -187,29 +189,31 @@ export async function start(modelBuffer, depthURL, asset) {
       m.material = mode === "wire" ? matte : mode === "clay" ? clay : tex;
     }
     $("#info").textContent =
-      dancing && !cloud.visible && mode === "model"
-        ? live
-          ? "SMPL 舞蹈 · 8 秒循环"
-          : "舞蹈加载失败 · 可观看视频"
-        : cloud.visible
-          ? boat
-            ? "视频参考帧 · 估算深度"
-            : estimated
-              ? "估算点云 · 相对深度"
-              : "HEIC 视差 · 相对深度"
-          : isolated
-            ? "主体结构"
-            : mode === "model"
-              ? boat
-                ? live.fallback
-                  ? "轨迹动画 · 视频贴图不可用"
-                  : "实拍动态 · 1.77 秒循环"
-                : estimated
-                  ? "HEIC 静帧 · 估算深度"
-                  : "HEIC 静帧 · 单视角重建"
-              : mode === "clay"
-                ? "白模 · 立体光照"
-                : "结构线框";
+      walking && mode === "model"
+        ? "照片动画 · 4.8 秒循环"
+        : dancing && !cloud.visible && mode === "model"
+          ? live
+            ? "SMPL 舞蹈 · 8 秒循环"
+            : "舞蹈加载失败 · 可观看视频"
+          : cloud.visible
+            ? boat
+              ? "视频参考帧 · 估算深度"
+              : estimated
+                ? "估算点云 · 相对深度"
+                : "HEIC 视差 · 相对深度"
+            : isolated
+              ? "主体结构"
+              : mode === "model"
+                ? boat
+                  ? live.fallback
+                    ? "轨迹动画 · 视频贴图不可用"
+                    : "实拍动态 · 1.77 秒循环"
+                  : estimated
+                    ? "HEIC 静帧 · 估算深度"
+                    : "HEIC 静帧 · 单视角重建"
+                : mode === "clay"
+                  ? "白模 · 立体光照"
+                  : "结构线框";
     document
       .querySelectorAll("[data-mode]")
       .forEach((b) =>
@@ -345,6 +349,10 @@ export async function start(modelBuffer, depthURL, asset) {
     });
     if (boat)
       live = await liveBoat(gltf, asset, reduced, () => {
+        dirty = true;
+      });
+    if (walking)
+      live = shoreWalk(gltf, reduced, () => {
         dirty = true;
       });
     if (dancing) {
