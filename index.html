@@ -3,11 +3,18 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>悉尼中央车站 · 3D 场景</title>
-    <link rel="stylesheet" href="/sydney-central-3d/site.css?v=flight1" />
-    <script type="module" src="/sydney-central-3d/scene.js?v=still1"></script>
+    <title>3D 场景图库</title>
+    <link rel="stylesheet" href="/sydney-central-3d/site.css?v=grid1" />
+    <script type="module" src="/sydney-central-3d/gallery.js?v=grid1"></script>
   </head>
-  <body data-scene="central">
+  <body class="gallery">
+    <header>
+      <h1>
+        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3 28 10v13l-12 7-12-7V10zM4 10l12 7 12-7M16 17v13M10 6.5l12 7"/></svg>
+        3D 场景图库
+      </h1>
+    </header>
+    <main id="gallery-grid" aria-label="场景缩略图"></main>
     <noscript>请启用 JavaScript 以查看 3D 场景。</noscript>
   </body>
 </html>
