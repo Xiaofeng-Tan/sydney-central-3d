@@ -20,7 +20,7 @@ const locations = {
   boat: {
     title: "快艇掠海",
     path: "/sydney-central-3d/boat/",
-    viewer: "harbour",
+    still: true,
   },
   beach: {
     title: "山海沙滩",
@@ -99,7 +99,10 @@ const locations = {
 };
 
 const thumbnail = (id) => new URL(`thumbs/${id}.webp`, root);
-const openScene = (id) => `${locations[id].path}?view=3d`;
+const openScene = (id) => {
+  const { path, still } = locations[id];
+  return still ? path : `${path}?view=3d`;
+};
 const galleryURL = (category) => new URL(`#${category}`, root);
 
 function tabs(active) {

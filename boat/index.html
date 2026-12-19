@@ -3,11 +3,31 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>快艇掠海 · 3D 场景</title>
+    <title>快艇掠海 · 照片</title>
     <link rel="stylesheet" href="/sydney-central-3d/site.css?v=grid1" />
-    <script type="module" src="/sydney-central-3d/scene.js?v=grid1"></script>
+    <style>
+      main { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+      main a { display: block; width: 100%; height: 100%; }
+      main img { display: block; width: 100%; height: 100%; object-fit: contain; }
+    </style>
   </head>
-  <body data-scene="boat">
-    <noscript>请启用 JavaScript 以查看 3D 场景。</noscript>
+  <body data-scene="boat" class="preview">
+    <header>
+      <div class="viewer-bar">
+        <a class="back" href="/sydney-central-3d/#photo" aria-label="返回图库">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg>图库
+        </a>
+        <h1>快艇掠海</h1>
+      </div>
+    </header>
+    <main>
+      <a href="../Speedboat.jpg" aria-label="查看原图">
+        <img src="../Speedboat.jpg" alt="快艇掠过海面，身后泛起白色浪花">
+      </a>
+    </main>
+    <script type="module">
+      import { tabs } from "../catalog.js?v=still2";
+      document.querySelector(".viewer-bar").insertAdjacentHTML("beforeend", tabs("photo"));
+    </script>
   </body>
 </html>
